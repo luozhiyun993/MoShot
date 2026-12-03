@@ -1,0 +1,71 @@
+name: MoShot
+options:
+  deploymentTarget:
+    macOS: "15.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEAD_CODE_STRIPPING: YES
+targets:
+  MoShot:
+    type: application
+    platform: macOS
+    sources:
+      - path: MoShot
+    info:
+      path: MoShot/Info.plist
+      properties:
+        CFBundleDisplayName: MoShot
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.utilities
+        NSMicrophoneUsageDescription: MoShot records your microphone only when you turn on the microphone switch for a video recording.
+    entitlements:
+      path: MoShot/MoShot.entitlements
+      properties:
+        com.apple.security.device.audio-input: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.moshot.MoShot
+        PRODUCT_NAME: MoShot
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_EMIT_LOC_STRINGS: NO
+      configs:
+        # Hosted unit tests cannot be injected into an ad-hoc signed hardened app.
+        Debug:
+          ENABLE_HARDENED_RUNTIME: NO
+        Release:
+          ENABLE_HARDENED_RUNTIME: YES
+  MoShotTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: MoShotTests
+    dependencies:
+      - target: MoShot
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: dev.moshot.MoShotTests
+        BUNDLE_LOADER: $(TEST_HOST)
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/MoShot.app/Contents/MacOS/MoShot
+schemes:
+  MoShot:
+    build:
+      targets:
+        MoShot: all
+        MoShotTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - MoShotTests

@@ -1,0 +1,14 @@
+// Shared build settings. Signing defaults to ad-hoc so the project builds on any Mac.
+//
+// macOS ties the Screen Recording permission to the code signature, and an ad-hoc
+// signature changes on every build. To keep the permission between builds, create
+// Config/Local.xcconfig (git-ignored) with your own identity, for example:
+//
+//   CODE_SIGN_IDENTITY = Apple Development
+//   DEVELOPMENT_TEAM = ABCDE12345
+
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"

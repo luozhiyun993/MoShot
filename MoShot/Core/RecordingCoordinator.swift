@@ -1,0 +1,340 @@
+import AppKit
+import Foundation
+
+/// Carries out the effects of `SessionStateMachine`: owns the overlay, the capture engine,
+/// the HUD and the result card, and is the only object the rest of the UI sends commands to.
+@MainActor
+final class RecordingCoordinator {
+    let settings: AppSettings
+
+    /// Called whenever the state or the elapsed time changes; drives the menu bar item.
+    var onStateChange: ((SessionState, TimeInterval) -> Void)?
+
+    private var machine = SessionStateMachine()
+    private let resultCard: ResultCardController
+    private let permissionGuide = PermissionGuideController()
+
+    private var overlay: SelectionOverlayController?
+    private var hud: RecordingHUDController?
+    private var engine: CaptureEngine?
+    private var selection: SelectionResult?
+    private var wantsFullScreen = false
+
+    /// Format and options are fixed when the selection is confirmed.
+    private var recordingFormat = OutputFormat.gif
+    private var recordingID = UUID()
+    private var prepareTask: Task<Void, Error>?
+    private var beginTask: Task<Void, Error>?
+    private var finishedMaster: MasterRecording?
+    private var failureMessage: String?
+
+    private var countdownRemaining = 0
+    private var countdownTimer: Timer?
+    private var tickTimer: Timer?
+    private var recordingStart: Date?
+    private var sleepObserver: NSObjectProtocol?
+
+    init(settings: AppSettings) {
+        self.settings = settings
+        resultCard = ResultCardController(settings: settings)
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.stop() }
+        }
+    }
+
+    var state: SessionState {
+        machine.state
+    }
+
+    // MARK: - Commands
+
+    /// The global shortcut: start selecting when idle, stop when recording.
+    func trigger() {
+        if machine.state == .idle, !readyToRecord() { return }
+        wantsFullScreen = false
+        send(.trigger)
+    }
+
+    func startRegionSelection() {
+        guard machine.state == .idle, readyToRecord() else { return }
+        wantsFullScreen = false
+        send(.trigger)
+    }
+
+    func startFullScreenSelection() {
+        guard machine.state == .idle, readyToRecord() else { return }
+        wantsFullScreen = true
+        send(.trigger)
+    }
+
+    func stop() {
+        send(.stop)
+    }
+
+    private func readyToRecord() -> Bool {
+        guard PermissionManager.hasScreenRecordingAccess else {
+            permissionGuide.show()
+            return false
+        }
+        if let free = FileLocations.freeSpaceBytes(at: FileLocations.mastersDirectory), free < 500_000_000 {
+            alert(title: L10n.lowDiskTitle, message: L10n.lowDiskBody)
+            return false
+        }
+        return true
+    }
+
+    // MARK: - State machine
+
+    private func send(_ event: SessionEvent) {
+        let effects = machine.handle(event)
+        Trace.log("event \(event) -> \(machine.state)")
+        for effect in effects {
+            perform(effect)
+        }
+        if !effects.isEmpty {
+            notify()
+        }
+    }
+
+    private func notify() {
+        let elapsed = recordingStart.map { Date().timeIntervalSince($0) } ?? 0
+        onStateChange?(machine.state, elapsed)
+    }
+
+    private func perform(_ effect: SessionEffect) {
+        switch effect {
+        case .presentSelection:
+            let overlay = SelectionOverlayController(settings: settings)
+            overlay.onConfirm = { [weak self] result in
+                self?.selection = result
+                self?.send(.selectionConfirmed)
+            }
+            overlay.onCancel = { [weak self] in
+                self?.send(.cancel)
+            }
+            self.overlay = overlay
+            overlay.present(preselectFullScreen: wantsFullScreen)
+
+        case .dismissSelection:
+            overlay?.close()
+            overlay = nil
+
+        case .prepareCapture:
+            prepareCapture()
+
+        case .startCountdown:
+            startCountdown()
+
+        case .cancelCountdown:
+            countdownTimer?.invalidate()
+            countdownTimer = nil
+            HotkeyManager.shared.unregister(.cancelCountdown)
+            hud?.close()
+            hud = nil
+
+        case .abortCapture:
+            stopTicking()
+            hud?.close()
+            hud = nil
+            let engine = self.engine
+            self.engine = nil
+            prepareTask?.cancel()
+            beginTask?.cancel()
+            Task { await engine?.cancel() }
+
+        case .beginRecording:
+            beginRecording()
+
+        case .finishRecording:
+            finishRecording()
+
+        case .presentResult:
+            if let master = finishedMaster {
+                finishedMaster = nil
+                resultCard.present(master: master, format: recordingFormat)
+            }
+
+        case .reportFailure:
+            alert(title: L10n.recordingFailed, message: failureMessage ?? "")
+            failureMessage = nil
+        }
+    }
+
+    // MARK: - Effects
+
+    private func prepareCapture() {
+        guard let selection else {
+            fail("No selection")
+            return
+        }
+        recordingFormat = settings.format
+        recordingID = UUID()
+        let wantsAudio = recordingFormat == .mp4
+        let request = CaptureRequest(
+            displayID: selection.displayID,
+            sourceRect: selection.rect,
+            pixelSize: ExportSizing.masterPixelSize(pointSize: selection.rect.size, scale: selection.scale),
+            showsCursor: settings.showCursor,
+            capturesSystemAudio: wantsAudio && settings.captureSystemAudio,
+            capturesMicrophone: wantsAudio && settings.captureMicrophone
+                && PermissionManager.microphoneStatus == .authorized,
+            outputURL: FileLocations.newMasterURL(id: recordingID)
+        )
+
+        let engine = CaptureEngine(request: request) { [weak self] error in
+            Task { @MainActor in self?.streamStopped(error) }
+        }
+        self.engine = engine
+
+        hud = RecordingHUDController(
+            selection: selection,
+            onStop: { [weak self] in self?.stop() },
+            onCancel: { [weak self] in self?.send(.cancel) }
+        )
+
+        prepareTask = Task {
+            try FileLocations.ensureDirectory(FileLocations.mastersDirectory)
+            try await engine.prepare()
+        }
+    }
+
+    private func startCountdown() {
+        countdownRemaining = settings.countdownSeconds
+        guard countdownRemaining > 0 else {
+            send(.countdownFinished)
+            return
+        }
+        hud?.showCountdown(countdownRemaining)
+        // Esc cannot reach MoShot while another app has focus, so borrow it as a hot key for these seconds.
+        HotkeyManager.shared.register(.cancelCountdown, combo: .escape) { [weak self] in
+            self?.send(.cancel)
+        }
+        countdownTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.countdownTick() }
+        }
+    }
+
+    private func countdownTick() {
+        countdownRemaining -= 1
+        if countdownRemaining > 0 {
+            hud?.showCountdown(countdownRemaining)
+        } else {
+            countdownTimer?.invalidate()
+            countdownTimer = nil
+            HotkeyManager.shared.unregister(.cancelCountdown)
+            send(.countdownFinished)
+        }
+    }
+
+    private func beginRecording() {
+        guard let engine, let prepareTask else {
+            fail("Capture was not prepared")
+            return
+        }
+        let limit: TimeInterval? = recordingFormat == .gif ? TimeInterval(settings.gifMaxDuration) : nil
+        beginTask = Task { [weak self] in
+            do {
+                try await prepareTask.value
+                try await engine.beginWriting()
+            } catch {
+                self?.fail(error.localizedDescription)
+                throw error
+            }
+            guard let self, self.machine.state == .recording else { return }
+            self.recordingStart = Date()
+            self.hud?.showRecording(limit: limit)
+            self.startTicking(limit: limit)
+            self.notify()
+        }
+    }
+
+    private func finishRecording() {
+        stopTicking()
+        hud?.close()
+        hud = nil
+        guard let engine, let selection else {
+            fail("Nothing is being recorded")
+            return
+        }
+        let beginTask = self.beginTask
+        let id = recordingID
+        self.engine = nil
+        Task { [weak self] in
+            do {
+                // A stop that arrives before the writer has started still has to wait for it.
+                try await beginTask?.value
+                let master = try await engine.finish(id: id, pointSize: selection.rect.size)
+                Trace.log("master \(master.pixelSize.width)x\(master.pixelSize.height) \(String(format: "%.1f", master.duration))s")
+                self?.finishedMaster = master
+                self?.send(.masterFinalized)
+            } catch {
+                await engine.cancel()
+                self?.fail(error.localizedDescription)
+            }
+        }
+    }
+
+    private func startTicking(limit: TimeInterval?) {
+        tickTimer?.invalidate()
+        tickTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let start = self.recordingStart else { return }
+                let elapsed = Date().timeIntervalSince(start)
+                self.hud?.update(elapsed: elapsed)
+                self.notify()
+                if let limit, elapsed >= limit {
+                    self.send(.durationLimitReached)
+                }
+            }
+        }
+    }
+
+    private func stopTicking() {
+        tickTimer?.invalidate()
+        tickTimer = nil
+        recordingStart = nil
+    }
+
+    /// The system ended the stream: the display went away, or the user stopped it from the menu bar.
+    private func streamStopped(_ error: Error) {
+        switch machine.state {
+        case .recording:
+            // Keep what was recorded so far.
+            send(.stop)
+        case .countdown:
+            fail(error.localizedDescription)
+        default:
+            break
+        }
+    }
+
+    private func fail(_ message: String) {
+        failureMessage = message
+        send(.captureFailed)
+    }
+
+    private func alert(title: String, message: String) {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: L10n.ok)
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
+    }
+}
+
+#if DEBUG
+/// Hooks for the scripted walkthrough (`--ui-demo`), which drives the real UI without a mouse.
+extension RecordingCoordinator {
+    func debugSetSelection(_ rect: CGRect) {
+        overlay?.setSelection(rect, screen: 0)
+    }
+
+    func debugConfirmSelection() {
+        overlay?.confirm()
+    }
+}
+#endif

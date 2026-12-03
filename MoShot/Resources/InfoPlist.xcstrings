@@ -1,0 +1,23 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSMicrophoneUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MoShot records your microphone only when you turn on the microphone switch for a video recording."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有在你为视频录制打开麦克风开关时，MoShot 才会录制麦克风。"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

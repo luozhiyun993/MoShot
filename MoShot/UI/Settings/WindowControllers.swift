@@ -1,0 +1,95 @@
+import AppKit
+import SwiftUI
+
+/// Hosts the settings window. MoShot has no Dock icon, so the app is activated to bring it forward.
+@MainActor
+final class SettingsWindowController {
+    private var window: NSWindow?
+    private let makeContent: () -> SettingsView
+
+    init(makeContent: @escaping () -> SettingsView) {
+        self.makeContent = makeContent
+    }
+
+    func show() {
+        if window == nil {
+            let host = NSHostingController(rootView: makeContent())
+            let window = NSWindow(contentViewController: host)
+            window.title = L10n.settingsTitle
+            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.isReleasedWhenClosed = false
+            // Give the window its real size before centring; SwiftUI would otherwise size it later.
+            window.setContentSize(host.view.fittingSize)
+            window.center()
+            self.window = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+}
+
+/// Explains the Screen Recording permission and walks the user to System Settings and back.
+@MainActor
+final class PermissionGuideController {
+    private var window: NSWindow?
+
+    func show() {
+        if window == nil {
+            let view = PermissionGuideView(
+                onOpenSettings: {
+                    PermissionManager.requestScreenRecordingAccess()
+                    PermissionManager.openScreenRecordingSettings()
+                },
+                onRestart: {
+                    // Pick up where the user left off: go straight to selecting after the restart.
+                    PermissionManager.relaunch(arguments: [AppDelegate.startSelectionArgument])
+                },
+                onLater: { [weak self] in self?.window?.close() }
+            )
+            let host = NSHostingController(rootView: view)
+            let window = NSWindow(contentViewController: host)
+            window.title = "MoShot"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.setContentSize(host.view.fittingSize)
+            window.center()
+            self.window = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+}
+
+struct PermissionGuideView: View {
+    var onOpenSettings: () -> Void
+    var onRestart: () -> Void
+    var onLater: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                Image(systemName: "rectangle.dashed.badge.record")
+                    .font(.system(size: 34))
+                    .foregroundStyle(.red)
+                Text(L10n.permissionTitle)
+                    .font(.title3.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(L10n.permissionBody)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(L10n.permissionSteps)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button(L10n.later, action: onLater)
+                Spacer()
+                Button(L10n.restartMoShot, action: onRestart)
+                Button(L10n.openSystemSettings, action: onOpenSettings)
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 460)
+    }
+}
