@@ -93,6 +93,10 @@ $APP --ui-trace             # 正常运行，并把界面事件打印到标准�
 
 界面之间不直接通信，都只向 `RecordingCoordinator` 发指令；它按 `SessionStateMachine` 的状态转移表执行。
 
+## 许可证
+
+[MIT](LICENSE)
+
 ## 状态
 
 当前是 0.1.0，对应设计文档里的 MVP。暂停与继续、裁剪与调速、历史记录、点击高亮等在后续版本。
