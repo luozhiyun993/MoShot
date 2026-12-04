@@ -1,0 +1,12 @@
+{
+  "name": "moshot-promo",
+  "private": true,
+  "description": "Renders the MoShot intro video",
+  "scripts": {
+    "build": "./build.sh"
+  },
+  "dependencies": {
+    "gsap": "^3.15.1",
+    "puppeteer-core": "^26.0.0"
+  }
+}

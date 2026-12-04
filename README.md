@@ -4,6 +4,8 @@
 
 A macOS menu bar tool that records a region of the screen the way a screenshot tool captures one, and hands you a GIF or MP4 ready to drop into a chat.
 
+https://github.com/user-attachments/assets/c8626d36-2fd9-40f0-9f4c-ef578ea73195
+
 ## 功能
 
 - `⌃⌘R` 唤起选区：拖拽框选、单击选窗口、空格选整块屏幕，方向键微调
@@ -90,6 +92,7 @@ $APP --ui-trace             # 正常运行，并把界面事件打印到标准�
 | `MoShot/System` | 全局快捷键、权限、开机启动 |
 | `MoShot/UI` | 选区遮罩、录制控制条、结果卡片、设置、菜单栏 |
 | `MoShotTests` | 单元测试 |
+| `promo` | 介绍视频的源码：动画、配乐和渲染脚本，`promo/build.sh` 生成成片 |
 
 界面之间不直接通信，都只向 `RecordingCoordinator` 发指令；它按 `SessionStateMachine` 的状态转移表执行。
 

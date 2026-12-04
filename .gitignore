@@ -5,3 +5,5 @@ DerivedData/
 xcuserdata/
 Config/Local.xcconfig
 dist/
+promo/node_modules/
+promo/out/
