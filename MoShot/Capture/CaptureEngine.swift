@@ -38,7 +38,7 @@ enum CaptureError: LocalizedError {
 final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     private let request: CaptureRequest
     private let onStreamStopped: @Sendable (Error) -> Void
-    private let queue = DispatchQueue(label: "dev.moshot.capture", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "io.github.luozhiyun993.moshot.capture", qos: .userInitiated)
 
     private var stream: SCStream?
     private var streamStopped = false
@@ -58,6 +58,8 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
     private var lastVideoTime = CMTime.invalid
     private var frameCount = 0
     private var audioSampleCount = 0
+    /// System audio was requested but could not be started; the recording carries on without it.
+    private var systemAudioDropped = false
 
     /// - Parameter onStreamStopped: called on an arbitrary thread when the system ends the stream,
     ///   for example because the display went away or the user stopped sharing from the menu bar.
@@ -79,6 +81,22 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
         let ownApplications = content.applications.filter { $0.processID == ownProcess }
         let filter = SCContentFilter(display: display, excludingApplications: ownApplications, exceptingWindows: [])
 
+        let stream: SCStream
+        do {
+            stream = try await startStream(filter: filter, systemAudio: request.capturesSystemAudio)
+        } catch where request.capturesSystemAudio {
+            // System audio can fail to start, for example while another app holds it. A silent
+            // recording is more useful than no recording, so try once more without it.
+            NSLog("MoShot: system audio could not start (\(error.localizedDescription)); recording without it")
+            stream = try await startStream(filter: filter, systemAudio: false)
+            try await onQueue { self.systemAudioDropped = true }
+        }
+
+        let box = UncheckedSendable(stream)
+        try await onQueue { self.stream = box.value }
+    }
+
+    private func startStream(filter: SCContentFilter, systemAudio: Bool) async throws -> SCStream {
         let configuration = SCStreamConfiguration()
         configuration.sourceRect = request.sourceRect
         configuration.width = request.pixelSize.width
@@ -89,7 +107,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
         configuration.colorMatrix = CGDisplayStream.yCbCrMatrix_ITU_R_709_2
         configuration.showsCursor = request.showsCursor
         configuration.queueDepth = 6
-        if request.capturesSystemAudio {
+        if systemAudio {
             configuration.capturesAudio = true
             configuration.sampleRate = 48_000
             configuration.channelCount = 2
@@ -101,16 +119,14 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
 
         let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
-        if request.capturesSystemAudio {
+        if systemAudio {
             try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue)
         }
         if request.capturesMicrophone {
             try stream.addStreamOutput(self, type: .microphone, sampleHandlerQueue: queue)
         }
         try await stream.startCapture()
-
-        let box = UncheckedSendable(stream)
-        try await onQueue { self.stream = box.value }
+        return stream
     }
 
     /// Starts writing. The frame currently on screen becomes the first frame of the recording.
@@ -198,7 +214,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
             sourcePixelBufferAttributes: nil
         )
 
-        if request.capturesSystemAudio {
+        if request.capturesSystemAudio, !systemAudioDropped {
             let input = Self.makeAudioInput(format: systemAudioFormat, fallbackChannels: 2)
             writer.add(input)
             systemAudioInput = input

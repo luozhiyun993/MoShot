@@ -72,7 +72,7 @@ enum SelfTest {
 
             let copied = ShareService.copyFileReference(
                 directory.appendingPathComponent("export.gif"),
-                to: NSPasteboard(name: NSPasteboard.Name("dev.moshot.selftest"))
+                to: NSPasteboard(name: NSPasteboard.Name("io.github.luozhiyun993.moshot.selftest"))
             )
             log("clipboard write (private pasteboard): \(copied)")
             log("PASSED")
