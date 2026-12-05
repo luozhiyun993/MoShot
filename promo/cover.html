@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<title>MoShot cover</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  /* Cover image for social posts. cover.html?r=4x3 (1600×1200) or ?r=3x4 (1200×1600). */
+  html, body { background: var(--cream); }
+  #stage { width: 1600px; height: 1200px; }
+  .r3x4 #stage { width: 1200px; height: 1600px; }
+  #doodles { width: 100%; height: 100%; }
+  #grain { width: 100%; height: 100%; }
+
+  .brand { position: absolute; left: 80px; top: 70px; display: flex; align-items: center; gap: 22px; }
+  .brand img { width: 104px; height: 104px; filter: drop-shadow(0 10px 16px rgba(45, 50, 80, .2)); }
+  .brand span { font-size: 76px; font-weight: 800; letter-spacing: -1.5px; }
+  .tags { position: absolute; right: 80px; top: 96px; display: flex; gap: 16px; }
+  .tags span { font-size: 28px; font-weight: 600; padding: 8px 24px; border-radius: 30px; box-shadow: 0 0 0 3.5px var(--navy); background: #fffaf0; }
+
+  h1 { position: absolute; left: 76px; top: 196px; margin: 0; font-size: 156px; line-height: 1.1; letter-spacing: -2px; white-space: nowrap; }
+  h1 em { font-style: normal; color: var(--coral); }
+  h1 svg { position: absolute; left: 0; bottom: -34px; width: 100%; height: 44px; overflow: visible; }
+  h1 svg path { fill: none; stroke: var(--sun); stroke-width: 15; stroke-linecap: round; filter: url(#crayon); }
+  .lede { position: absolute; left: 82px; top: 428px; margin: 0; font-size: 40px; line-height: 1.5; font-weight: 500; color: var(--navy2); }
+  .lede b { color: var(--navy); font-weight: 600; }
+  kbd { display: inline-block; font-family: "SF Rounded", sans-serif; font-size: 34px; font-weight: 600; color: var(--navy); background: #fff; border-radius: 10px; padding: 0 12px; margin: 0 3px; line-height: 1.35; box-shadow: 0 0 0 2px rgba(45, 50, 80, .2), 0 5px 0 #C9CCDA; vertical-align: 3px; }
+
+  .shot { position: absolute; left: 80px; top: 596px; width: 1010px; height: 660px; border-radius: 26px; overflow: hidden; box-shadow: 0 0 0 5px var(--navy), 0 40px 70px rgba(45, 50, 80, .28); background: #dbe9f4; }
+  #desk { transform: translate(-117px, -31px) scale(.78); }
+  #status-item .si-idle { display: none; }
+  .cb-count { display: none; }
+  #countdown, #sel, #toolbar { display: none; }
+
+  #card { left: 1058px; top: 684px; transform: rotate(3deg) scale(1.3); transform-origin: 0 0; }
+  #card-progress, #btn-cancel-export { display: none; }
+  .note { position: absolute; left: 1150px; top: 566px; font-family: "Hannotate SC", "Yuanti SC", sans-serif; font-weight: 700; font-size: 38px; color: var(--coral); transform: rotate(-4deg); white-space: nowrap; }
+  .arrow { position: absolute; left: 1336px; top: 606px; width: 90px; height: 70px; overflow: visible; }
+  .arrow path { fill: none; stroke: var(--coral); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; filter: url(#crayon); }
+  .points { display: none; }
+
+  /* ----- 3:4 ----- */
+  .r3x4 .tags { right: 80px; top: 94px; }
+  .r3x4 h1 { top: 222px; font-size: 147px; }
+  .r3x4 .lede { top: 442px; }
+  .r3x4 .shot { top: 612px; width: 1040px; height: 632px; }
+  .r3x4 #desk { transform: translate(-96px, -30px) scale(.8); }
+  .r3x4 #card { left: 738px; top: 1196px; transform: rotate(3deg) scale(1.1); }
+  .r3x4 .note { left: 190px; top: 1290px; font-size: 0; }
+  .r3x4 .arrow { display: none; }
+  .r3x4 .points { display: block; position: absolute; left: 84px; top: 1296px; margin: 0; padding: 0; list-style: none; }
+  .points li { font-size: 43px; line-height: 1; margin-bottom: 38px; display: flex; align-items: center; gap: 18px; white-space: nowrap; }
+  .points svg { width: 46px; height: 46px; flex: none; overflow: visible; }
+  .points path { fill: none; stroke: var(--coral); stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; filter: url(#crayon); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <filter id="crayon" x="-5%" y="-40%" width="110%" height="180%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="warp"/>
+        <feDisplacementMap in="SourceGraphic" in2="warp" scale="7" result="wobbly"/>
+        <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="9" result="grain"/>
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.55" result="mask"/>
+        <feComposite in="wobbly" in2="mask" operator="in"/>
+      </filter>
+      <filter id="paper">
+        <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="2"/>
+        <feColorMatrix type="matrix" values="0 0 0 0 0.18  0 0 0 0 0.16  0 0 0 0 0.25  0 0 0 0.9 -0.42"/>
+      </filter>
+    </defs>
+  </svg>
+  <svg id="grain"><rect width="100%" height="100%" filter="url(#paper)"/></svg>
+
+  <div class="brand"><img src="../MoShot/Resources/Assets.xcassets/AppIcon.appiconset/icon_1024.png" alt=""><span class="h">MoShot</span></div>
+  <div class="tags"><span>免费开源</span><span>macOS 15+</span></div>
+
+  <h1 class="h">像截图一样<em>录屏</em>
+    <svg viewBox="0 0 1000 44" preserveAspectRatio="none"><path d="M10 24 C220 8 470 38 700 18 S930 22 990 14"/></svg>
+  </h1>
+  <p class="lede">按 <kbd>⌃</kbd><kbd>⌘</kbd><kbd>R</kbd> 框选区域，录完就是 <b>GIF</b> 或 <b>MP4</b>，<br>拖进聊天窗口，直接发出去。</p>
+
+  <div class="shot">
+    <div id="desk">
+      <div class="wall"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
+      <div id="menubar">
+        <b>看板</b><span>文件</span><span>编辑</span><span>显示</span><span>窗口</span><span>帮助</span>
+        <div class="mb-right">
+          <span id="status-item">
+            <svg class="si-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6" fill="#FF3B30"/><rect x="8.2" y="8.2" width="7.6" height="7.6" rx="1.4" fill="#fff"/></svg>
+          </span>
+          <span>周五 10:24</span>
+        </div>
+      </div>
+      <div id="main-rec"></div>
+      <div id="rec-border"></div>
+      <div id="ctrlbar" class="hud-wrap">
+        <div class="panel">
+          <div class="cb-rec"><i class="rec-dot"></i><span id="timer">00:03</span><div class="btn red"><svg viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="2" fill="currentColor"/></svg>停止</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">录完，直接拖走</div>
+  <svg class="arrow" viewBox="0 0 90 70"><path d="M8 6 C40 4 66 22 70 58"/><path d="M52 44 L70 60 L84 40"/></svg>
+
+  <div id="card">
+    <div class="preview" id="preview-slot">
+      <svg class="close" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="rgba(0,0,0,.45)"/><path d="M8.2 8.2l7.6 7.6M15.8 8.2l-7.6 7.6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </div>
+    <div class="status"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#34C759"/><path d="M7 12.4l3.4 3.4L17.2 8.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><b>已生成，点复制或直接拖走</b></div>
+    <div class="detail">GIF · 720 × 427 · 5秒 · 486 KB</div>
+    <div class="actions">
+      <div class="seg small"><span class="on">GIF</span><span>MP4</span></div>
+      <div class="grow"></div>
+      <div class="btn small blue">复制</div>
+      <div class="btn small">另存为…</div>
+      <div class="btn small icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M3.5 7.2a2 2 0 0 1 2-2h4l2 2.3h7a2 2 0 0 1 2 2v8.3a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></div>
+    </div>
+  </div>
+
+  <ul class="points h">
+    <li><svg viewBox="0 0 46 46"><path d="M6 25 L18 37 L40 9"/></svg>GIF 体积更小</li>
+    <li><svg viewBox="0 0 46 46"><path d="M6 25 L18 37 L40 9"/></svg>GIF / MP4 随时切换</li>
+    <li><svg viewBox="0 0 46 46"><path d="M6 25 L18 37 L40 9"/></svg>内容只留在本机</li>
+  </ul>
+</div>
+
+<script src="kanban.js"></script>
+<script>
+(async () => {
+  const ratio = new URLSearchParams(location.search).get('r') || '4x3';
+  document.body.className = 'r' + ratio;
+  const main = KB.make({ framed: false, cursor: true });
+  main.update(0.43);
+  document.querySelector('#main-rec').append(main.el);
+  const mini = KB.make();
+  mini.update(0.43);
+  mini.el.style.position = 'absolute';
+  mini.el.style.transform = `translate(16px,0) scale(${320 / KB.W})`;
+  document.querySelector('#preview-slot').prepend(mini.el);
+  await Promise.all([
+    document.fonts.load('700 40px "SF Rounded"'), document.fonts.load('700 40px "Yuanti SC"'),
+    document.fonts.load('700 40px "Hannotate SC"'), document.fonts.load('500 40px "PingFang SC"'),
+    ...[...document.images].map(i => i.decode().catch(() => {})),
+  ]);
+  await document.fonts.ready;
+  window.READY = true;
+})();
+</script>
+</body>
+</html>

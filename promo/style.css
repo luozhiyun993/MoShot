@@ -78,7 +78,7 @@ html, body { margin: 0; background: #111; }
 .kcard .tag { display: inline-block; font-size: 13px; font-weight: 600; border-radius: 6px; padding: 1px 9px; color: #2D3250; }
 .kcard .name { font-size: 18px; font-weight: 500; color: #23263c; margin-top: 9px; }
 .kcard .done { position: absolute; right: 14px; top: 14px; width: 26px; height: 26px; }
-.kcur { position: absolute; left: 0; top: 0; width: 28px; height: 36px; }
+.kcur { position: absolute; left: 0; top: 0; width: 28px; height: 36px; z-index: 6; }
 
 /* ---------- chat ---------- */
 #chat { left: 236px; top: 104px; width: 660px; height: 640px; }
