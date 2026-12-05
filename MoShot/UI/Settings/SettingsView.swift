@@ -1,14 +1,18 @@
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
-    /// Applies a new shortcut; returns `false` when the system refuses it.
-    var applyHotkey: (KeyCombo) -> Bool
-    /// Suspends the global shortcut while a new one is being typed.
-    var setHotkeyCaptureActive: (Bool) -> Void
+    /// Applies a new global shortcut; returns `false` when the system refuses it.
+    var applyGlobalShortcut: (ShortcutAction, KeyCombo?) -> Bool
+    /// Registers every global shortcut again; returns the ones the system refused.
+    var reloadGlobalShortcuts: () -> [ShortcutAction]
+    /// Suspends the global shortcuts while a new one is being typed.
+    var setShortcutCaptureActive: (Bool) -> Void
+    var pinAppearanceChanged: () -> Void
 
-    /// Which tab is showing: 0 General, 1 Recording, 2 Output, 3 Shortcuts, 4 About.
+    /// Which tab is showing: 0 General, 1 Recording, 2 Output, 3 Shortcuts, 4 About, 5 Screenshot.
     @State var tab = 0
 
     var body: some View {
@@ -19,17 +23,52 @@ struct SettingsView: View {
             RecordingPane(settings: settings)
                 .tabItem { Label(L10n.tabRecording, systemImage: "record.circle") }
                 .tag(1)
+            ScreenshotPane(settings: settings, pinAppearanceChanged: pinAppearanceChanged)
+                .tabItem { Label(L10n.tabScreenshot, systemImage: "camera.viewfinder") }
+                .tag(5)
             OutputPane(settings: settings)
                 .tabItem { Label(L10n.tabOutput, systemImage: "square.and.arrow.up") }
                 .tag(2)
-            ShortcutsPane(settings: settings, applyHotkey: applyHotkey, setCaptureActive: setHotkeyCaptureActive)
-                .tabItem { Label(L10n.tabShortcuts, systemImage: "keyboard") }
-                .tag(3)
+            ShortcutsPane(
+                settings: settings, applyGlobal: applyGlobalShortcut, reloadGlobal: reloadGlobalShortcuts,
+                setCaptureActive: setShortcutCaptureActive
+            )
+            .tabItem { Label(L10n.tabShortcuts, systemImage: "keyboard") }
+            .tag(3)
             AboutPane()
                 .tabItem { Label(L10n.tabAbout, systemImage: "info.circle") }
                 .tag(4)
         }
-        .frame(width: 520, height: 420)
+        .frame(width: 560, height: 460)
+    }
+}
+
+/// A row that shows a folder and lets the user pick another.
+private struct FolderRow: View {
+    var title: String
+    @Binding var path: String
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack {
+                Text((path as NSString).abbreviatingWithTildeInPath)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .foregroundStyle(.secondary)
+                Button(L10n.choose, action: choose)
+            }
+        }
+    }
+
+    private func choose() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.directoryURL = URL(fileURLWithPath: path, isDirectory: true)
+        if panel.runModal() == .OK, let url = panel.url {
+            path = url.path
+        }
     }
 }
 
@@ -44,15 +83,7 @@ private struct GeneralPane: View {
                 set: { launchAtLogin = LaunchAtLogin.setEnabled($0) }
             ))
 
-            LabeledContent(L10n.saveLocation) {
-                HStack {
-                    Text(displayPath)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .foregroundStyle(.secondary)
-                    Button(L10n.choose, action: chooseFolder)
-                }
-            }
+            FolderRow(title: L10n.recordingsLocation, path: $settings.saveDirectoryPath)
 
             Picker(L10n.keepMasters, selection: $settings.masterRetentionDays) {
                 ForEach(AppSettings.retentionChoices, id: \.self) { days in
@@ -79,21 +110,6 @@ private struct GeneralPane: View {
             }
         }
         .formStyle(.grouped)
-    }
-
-    private var displayPath: String {
-        (settings.saveDirectoryPath as NSString).abbreviatingWithTildeInPath
-    }
-
-    private func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        panel.directoryURL = settings.saveDirectory
-        if panel.runModal() == .OK, let url = panel.url {
-            settings.saveDirectoryPath = url.path
-        }
     }
 }
 
@@ -185,36 +201,86 @@ private struct OutputPane: View {
     }
 }
 
-private struct ShortcutsPane: View {
+private struct ScreenshotPane: View {
     @ObservedObject var settings: AppSettings
-    var applyHotkey: (KeyCombo) -> Bool
-    var setCaptureActive: (Bool) -> Void
-
-    @State private var isCapturing = false
-    @State private var message: String?
-    @State private var monitor: Any?
+    var pinAppearanceChanged: () -> Void
 
     var body: some View {
         Form {
             Section {
-                LabeledContent(L10n.shortcutRecord) {
-                    HStack {
-                        Button(action: toggleCapture) {
-                            Text(isCapturing ? L10n.pressShortcut : settings.hotkey.displayString)
-                                .frame(minWidth: 110)
-                        }
-                        Button(L10n.resetShortcut) {
-                            stopCapture()
-                            apply(.defaultRecord)
-                        }
-                        .disabled(settings.hotkey == .defaultRecord)
+                FolderRow(title: L10n.screenshotsLocation, path: $settings.screenshotDirectoryPath)
+                Picker(L10n.imageFormat, selection: $settings.screenshotFormat) {
+                    ForEach(ScreenshotFormat.allCases) { format in
+                        Text(format.label).tag(format)
                     }
                 }
-            } footer: {
-                if let message {
-                    Text(message)
+                Picker(L10n.retinaScale, selection: $settings.screenshotSaveAt1x) {
+                    Text(L10n.scaleNative).tag(false)
+                    Text(L10n.scaleHalf).tag(true)
+                }
+            }
+            Section {
+                Toggle(L10n.showMagnifier, isOn: $settings.showMagnifier)
+                Toggle(L10n.smartDetect, isOn: $settings.smartDetect)
+                Picker(L10n.enterAction, selection: $settings.enterCopiesAndSaves) {
+                    Text(L10n.enterCopies).tag(false)
+                    Text(L10n.enterCopiesAndSaves).tag(true)
+                }
+                Toggle(L10n.showCardAfterSave, isOn: $settings.showCardAfterSave)
+            }
+            Section {
+                Toggle(L10n.pinShadow, isOn: Binding(
+                    get: { settings.pinShadow },
+                    set: { value in
+                        settings.pinShadow = value
+                        pinAppearanceChanged()
+                    }
+                ))
+                Toggle(L10n.pinsInRecordings, isOn: $settings.pinsInRecordings)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct ShortcutsPane: View {
+    private struct Conflict: Equatable {
+        var action: ShortcutAction
+        var combo: KeyCombo
+        var other: ShortcutAction
+    }
+
+    @ObservedObject var settings: AppSettings
+    var applyGlobal: (ShortcutAction, KeyCombo?) -> Bool
+    var reloadGlobal: () -> [ShortcutAction]
+    var setCaptureActive: (Bool) -> Void
+
+    @State private var capturing: ShortcutAction?
+    /// A problem with the shortcut of one action, shown under its row.
+    @State private var problem: (action: ShortcutAction, text: String)?
+    @State private var conflict: Conflict?
+    @State private var monitor: Any?
+
+    var body: some View {
+        Form {
+            ForEach(ShortcutGroup.allCases, id: \.self) { group in
+                Section {
+                    ForEach(ShortcutAction.actions(in: group)) { action in
+                        row(for: action)
+                    }
+                } header: {
+                    HStack {
+                        Text(L10n.name(for: group))
+                        Spacer()
+                        Button(L10n.restoreDefaults) { restoreDefaults(group) }
+                            .buttonStyle(.link)
+                            .font(.caption)
+                            .disabled(ShortcutAction.actions(in: group).allSatisfy(settings.isDefaultShortcut))
+                    }
+                } footer: {
+                    Text(footer(for: group))
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.secondary)
                 }
             }
         }
@@ -222,31 +288,58 @@ private struct ShortcutsPane: View {
         .onDisappear(perform: stopCapture)
     }
 
-    private func toggleCapture() {
-        if isCapturing {
-            stopCapture()
-        } else {
-            startCapture()
+    private func footer(for group: ShortcutGroup) -> String {
+        switch group {
+        case .global: L10n.shortcutHelp + " " + L10n.shortcutNeedsModifier
+        case .screenshot, .pin: L10n.shortcutFixedKeys
         }
     }
 
-    private func startCapture() {
-        message = nil
-        isCapturing = true
+    @ViewBuilder
+    private func row(for action: ShortcutAction) -> some View {
+        LabeledContent(L10n.name(for: action)) {
+            VStack(alignment: .trailing, spacing: 4) {
+                Button { toggleCapture(action) } label: {
+                    Text(capturing == action ? L10n.pressShortcut : settings.combo(for: action)?.displayString ?? L10n.shortcutNone)
+                        .monospacedDigit()
+                        .foregroundStyle(settings.combo(for: action) == nil && capturing != action ? .secondary : .primary)
+                        .frame(minWidth: 110)
+                }
+                if let conflict, conflict.action == action {
+                    HStack(spacing: 6) {
+                        Text(L10n.shortcutConflict(L10n.name(for: conflict.other)))
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                        Button(L10n.replace) { resolve(conflict) }
+                        Button(L10n.cancel) { self.conflict = nil }
+                    }
+                    .controlSize(.small)
+                } else if let problem, problem.action == action {
+                    Text(problem.text)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+            }
+        }
+    }
+
+    // MARK: - Recording a shortcut
+
+    private func toggleCapture(_ action: ShortcutAction) {
+        let wasCapturing = capturing == action
+        stopCapture()
+        if !wasCapturing {
+            startCapture(action)
+        }
+    }
+
+    private func startCapture(_ action: ShortcutAction) {
+        problem = nil
+        conflict = nil
+        capturing = action
         setCaptureActive(true)
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            if event.keyCode == 53 {  // Esc leaves the shortcut as it was
-                stopCapture()
-                return nil
-            }
-            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            let combo = KeyCombo(keyCode: event.keyCode, flags: flags)
-            guard combo.isValidGlobalShortcut else {
-                message = L10n.shortcutNeedsModifier
-                return nil
-            }
-            stopCapture()
-            apply(combo)
+            handle(event, for: action)
             return nil
         }
     }
@@ -256,14 +349,67 @@ private struct ShortcutsPane: View {
             NSEvent.removeMonitor(monitor)
         }
         monitor = nil
-        if isCapturing {
-            isCapturing = false
+        if capturing != nil {
+            capturing = nil
             setCaptureActive(false)
         }
     }
 
-    private func apply(_ combo: KeyCombo) {
-        message = applyHotkey(combo) ? nil : L10n.shortcutTaken
+    private func handle(_ event: NSEvent, for action: ShortcutAction) {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        let combo = KeyCombo(keyCode: event.keyCode, flags: flags)
+        if combo == .escape {
+            stopCapture()
+            return
+        }
+        if combo == KeyCombo(keyCode: UInt32(kVK_Delete), modifiers: 0) {
+            stopCapture()
+            assign(nil, to: action)
+            return
+        }
+        if action.group == .global {
+            guard combo.isValidGlobalShortcut else {
+                problem = (action, L10n.shortcutNeedsModifier)
+                return
+            }
+        } else if combo.isReservedLocalKey {
+            problem = (action, L10n.shortcutReserved)
+            return
+        }
+        stopCapture()
+        if let other = settings.conflict(for: combo, assigningTo: action) {
+            conflict = Conflict(action: action, combo: combo, other: other)
+        } else {
+            assign(combo, to: action)
+        }
+    }
+
+    private func assign(_ combo: KeyCombo?, to action: ShortcutAction) {
+        problem = nil
+        if action.group == .global {
+            if !applyGlobal(action, combo) {
+                problem = (action, L10n.shortcutTaken)
+            }
+        } else {
+            settings.setCombo(combo, for: action)
+        }
+    }
+
+    /// Takes the shortcut away from the action that had it and gives it to the new one.
+    private func resolve(_ conflict: Conflict) {
+        self.conflict = nil
+        assign(nil, to: conflict.other)
+        assign(conflict.combo, to: conflict.action)
+    }
+
+    private func restoreDefaults(_ group: ShortcutGroup) {
+        stopCapture()
+        problem = nil
+        conflict = nil
+        settings.resetShortcuts(in: group)
+        if group == .global, let refused = reloadGlobal().first {
+            problem = (refused, L10n.shortcutTaken)
+        }
     }
 }
 

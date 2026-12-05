@@ -22,6 +22,17 @@ final class AppSettings: ObservableObject {
         static let retentionDays = "masterRetentionDays"
         static let cardDismiss = "cardAutoDismissSeconds"
         static let language = "languageOverride"
+        static let shortcuts = "shortcuts"
+        static let toolOptions = "toolOptions"
+        static let screenshotDirectory = "screenshotDirectory"
+        static let screenshotFormat = "screenshotFormat"
+        static let screenshotAt1x = "screenshotSaveAt1x"
+        static let magnifier = "showMagnifier"
+        static let smartDetect = "smartDetect"
+        static let enterSaves = "enterCopiesAndSaves"
+        static let cardAfterSave = "showCardAfterSave"
+        static let pinShadow = "pinShadow"
+        static let pinsInRecordings = "pinsInRecordings"
     }
 
     static let countdownChoices = [0, 3, 5]
@@ -67,6 +78,28 @@ final class AppSettings: ObservableObject {
         }
     }
 
+    // Screenshots and pins
+    /// The user's changes to the default shortcuts. Read them through `combo(for:)`.
+    @Published var shortcuts: ShortcutMap { didSet { store(shortcuts, forKey: Key.shortcuts) } }
+    /// Colour, width and variant of each annotation tool, as the user last left them.
+    @Published var toolOptions: ToolOptions { didSet { store(toolOptions, forKey: Key.toolOptions) } }
+    @Published var screenshotDirectoryPath: String {
+        didSet { defaults.set(screenshotDirectoryPath, forKey: Key.screenshotDirectory) }
+    }
+    @Published var screenshotFormat: ScreenshotFormat {
+        didSet { defaults.set(screenshotFormat.rawValue, forKey: Key.screenshotFormat) }
+    }
+    /// Save at one pixel per point even on a Retina screen.
+    @Published var screenshotSaveAt1x: Bool { didSet { defaults.set(screenshotSaveAt1x, forKey: Key.screenshotAt1x) } }
+    @Published var showMagnifier: Bool { didSet { defaults.set(showMagnifier, forKey: Key.magnifier) } }
+    /// Snap the selection box to the window under the pointer before the user drags.
+    @Published var smartDetect: Bool { didSet { defaults.set(smartDetect, forKey: Key.smartDetect) } }
+    /// Return and double-click save a file as well as copying.
+    @Published var enterCopiesAndSaves: Bool { didSet { defaults.set(enterCopiesAndSaves, forKey: Key.enterSaves) } }
+    @Published var showCardAfterSave: Bool { didSet { defaults.set(showCardAfterSave, forKey: Key.cardAfterSave) } }
+    @Published var pinShadow: Bool { didSet { defaults.set(pinShadow, forKey: Key.pinShadow) } }
+    @Published var pinsInRecordings: Bool { didSet { defaults.set(pinsInRecordings, forKey: Key.pinsInRecordings) } }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         format = defaults.string(forKey: Key.format).flatMap(OutputFormat.init) ?? .gif
@@ -90,6 +123,74 @@ final class AppSettings: ObservableObject {
         masterRetentionDays = defaults.object(forKey: Key.retentionDays) as? Int ?? 7
         cardAutoDismissSeconds = defaults.object(forKey: Key.cardDismiss) as? Int ?? 0
         languageOverride = defaults.string(forKey: Key.language) ?? ""
+        shortcuts = Self.load(ShortcutMap.self, from: defaults, forKey: Key.shortcuts) ?? ShortcutMap()
+        toolOptions = Self.load(ToolOptions.self, from: defaults, forKey: Key.toolOptions) ?? ToolOptions()
+        screenshotDirectoryPath = defaults.string(forKey: Key.screenshotDirectory)
+            ?? FileLocations.defaultScreenshotDirectory.path
+        screenshotFormat = defaults.string(forKey: Key.screenshotFormat).flatMap(ScreenshotFormat.init) ?? .png
+        screenshotSaveAt1x = defaults.object(forKey: Key.screenshotAt1x) as? Bool ?? false
+        showMagnifier = defaults.object(forKey: Key.magnifier) as? Bool ?? true
+        smartDetect = defaults.object(forKey: Key.smartDetect) as? Bool ?? true
+        enterCopiesAndSaves = defaults.object(forKey: Key.enterSaves) as? Bool ?? false
+        showCardAfterSave = defaults.object(forKey: Key.cardAfterSave) as? Bool ?? true
+        pinShadow = defaults.object(forKey: Key.pinShadow) as? Bool ?? true
+        pinsInRecordings = defaults.object(forKey: Key.pinsInRecordings) as? Bool ?? true
+    }
+
+    private func store<Value: Encodable>(_ value: Value, forKey key: String) {
+        defaults.set(try? JSONEncoder().encode(value), forKey: key)
+    }
+
+    private static func load<Value: Decodable>(_ type: Value.Type, from defaults: UserDefaults, forKey key: String) -> Value? {
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(type, from: $0) }
+    }
+
+    var screenshotDirectory: URL {
+        URL(fileURLWithPath: screenshotDirectoryPath, isDirectory: true)
+    }
+
+    // MARK: - Shortcuts
+
+    /// The key for `action`, or `nil` when the user removed it.
+    func combo(for action: ShortcutAction) -> KeyCombo? {
+        // The recording shortcut predates the others and keeps its own storage in `hotkey`.
+        if action == .record {
+            return shortcuts.isCleared(.record) ? nil : hotkey
+        }
+        return shortcuts.combo(for: action)
+    }
+
+    func setCombo(_ combo: KeyCombo?, for action: ShortcutAction) {
+        guard action == .record else {
+            shortcuts.set(combo, for: action)
+            return
+        }
+        if let combo {
+            hotkey = combo
+            shortcuts.set(action.defaultCombo, for: .record)
+        } else {
+            shortcuts.set(nil, for: .record)
+        }
+    }
+
+    func isDefaultShortcut(_ action: ShortcutAction) -> Bool {
+        combo(for: action) == action.defaultCombo
+    }
+
+    /// Another action in the same group that already uses `combo`.
+    func conflict(for combo: KeyCombo, assigningTo action: ShortcutAction) -> ShortcutAction? {
+        ShortcutAction.actions(in: action.group).first { $0 != action && self.combo(for: $0) == combo }
+    }
+
+    func action(matching combo: KeyCombo, in group: ShortcutGroup) -> ShortcutAction? {
+        ShortcutAction.actions(in: group).first { self.combo(for: $0) == combo }
+    }
+
+    func resetShortcuts(in group: ShortcutGroup) {
+        shortcuts.reset(group)
+        if group == .global {
+            hotkey = .defaultRecord
+        }
     }
 
     var saveDirectory: URL {

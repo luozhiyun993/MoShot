@@ -4,6 +4,7 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Passed to the relaunched app after the user grants Screen Recording permission.
     static let startSelectionArgument = "--start-selection"
+    static let startScreenshotArgument = "--start-screenshot"
     static let selfTestArgument = "--self-test"
 
     /// Debug walkthroughs open the settings window on a given tab (`--ui-settings <index>`).
@@ -19,6 +20,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private let settings = AppSettings()
     private var coordinator: RecordingCoordinator?
+    private var screenshots: ScreenshotCoordinator?
+    private var pins: PinManager?
     private var statusItem: StatusItemController?
     private var settingsWindow: SettingsWindowController?
 
@@ -39,12 +42,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let coordinator = RecordingCoordinator(settings: settings)
         self.coordinator = coordinator
+        let pins = PinManager(settings: settings)
+        self.pins = pins
+        let screenshots = ScreenshotCoordinator(settings: settings, pins: pins)
+        self.screenshots = screenshots
+
+        screenshots.isRecordingBusy = { [weak coordinator] in (coordinator?.state ?? .idle) != .idle }
+        screenshots.occupiedCorner = { [weak coordinator] in coordinator?.resultCardFrame }
+        coordinator.windowsToKeep = { [weak pins] in pins?.windowIDs ?? [] }
 
         let settingsWindow = SettingsWindowController { [settings, weak self] in
             SettingsView(
                 settings: settings,
-                applyHotkey: { combo in self?.applyHotkey(combo) ?? false },
-                setHotkeyCaptureActive: { active in self?.setHotkeyCaptureActive(active) },
+                applyGlobalShortcut: { action, combo in self?.applyGlobalShortcut(action, combo) ?? false },
+                reloadGlobalShortcuts: { self?.registerGlobalShortcuts() ?? [] },
+                setShortcutCaptureActive: { active in self?.setShortcutCaptureActive(active) },
+                pinAppearanceChanged: { self?.pins?.refreshAppearance() },
                 tab: Self.initialSettingsTab
             )
         }
@@ -53,14 +66,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let statusItem = StatusItemController(
             settings: settings,
             actions: .init(
-                recordRegion: { [weak coordinator] in coordinator?.startRegionSelection() },
-                recordFullScreen: { [weak coordinator] in coordinator?.startFullScreenSelection() },
+                screenshot: { [weak screenshots] in screenshots?.trigger() },
+                recordRegion: { [weak self] in
+                    guard self?.screenshots?.isActive != true else { return }
+                    self?.coordinator?.startRegionSelection()
+                },
+                recordFullScreen: { [weak self] in
+                    guard self?.screenshots?.isActive != true else { return }
+                    self?.coordinator?.startFullScreenSelection()
+                },
                 stop: { [weak coordinator] in coordinator?.stop() },
-                openFolder: { [settings] in ShareService.openFolder(settings.saveDirectory) },
-                openSettings: { settingsWindow.show() }
+                pinClipboard: { [weak screenshots] in screenshots?.pinClipboard() },
+                togglePins: { [weak pins] in pins?.toggleHidden() },
+                restorePin: { [weak pins] in pins?.restoreLastClosed() },
+                closeAllPins: { [weak pins] in pins?.closeAll() },
+                openRecordingsFolder: { [settings] in ShareService.openFolder(settings.saveDirectory) },
+                openScreenshotsFolder: { [settings] in ShareService.openFolder(settings.screenshotDirectory) },
+                openSettings: { settingsWindow.show() },
+                pinState: { [weak pins] in (pins?.count ?? 0, pins?.isHidden ?? false, pins?.canRestore ?? false) }
             )
         )
         self.statusItem = statusItem
+        pins.onChange = { [weak statusItem, weak coordinator] in
+            statusItem?.refreshIcon()
+            coordinator?.keptWindowsChanged()
+        }
 
         coordinator.onStateChange = { [weak statusItem] state, elapsed in
             switch state {
@@ -70,12 +100,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        if !registerHotkey(settings.hotkey) {
-            NSLog("MoShot: could not register the shortcut \(settings.hotkey.displayString); another app may be using it")
+        for action in registerGlobalShortcuts() {
+            let keys = settings.combo(for: action)?.displayString ?? ""
+            NSLog("MoShot: could not register the shortcut \(keys); another app may be using it")
         }
+        // The first look at the window list in a new process is slow; do it before it matters.
+        _ = TargetDetector.current(keeping: [], pinName: "")
+        Task.detached(priority: .utility) { await ScreenSnapshot.warmUp() }
 
         if arguments.contains(Self.startSelectionArgument) {
             coordinator.startRegionSelection()
+        } else if arguments.contains(Self.startScreenshotArgument) {
+            screenshots.trigger()
         }
         #if DEBUG
         if arguments.contains(UIDemo.argument) {
@@ -84,6 +120,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if arguments.contains(UIDemo.settingsArgument) {
             settingsWindow.show()
         }
+        if let step = UIDemo.screenshotStep {
+            UIDemo.runScreenshot(step, with: screenshots, pins: pins) { UIDemo.run(with: coordinator) }
+        }
         #endif
     }
 
@@ -91,31 +130,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
-    // MARK: - Shortcut
+    // MARK: - Global shortcuts
 
-    @discardableResult
-    private func registerHotkey(_ combo: KeyCombo) -> Bool {
-        HotkeyManager.shared.register(.record, combo: combo) { [weak self] in
-            self?.coordinator?.trigger()
+    private static let identifiers: [ShortcutAction: HotkeyManager.Identifier] = [
+        .record: .record, .screenshot: .screenshot, .pinClipboard: .pinClipboard, .togglePins: .togglePins,
+    ]
+
+    /// Recording and screenshots share the screen: while one is up, the other's shortcut does nothing.
+    private func run(_ action: ShortcutAction) {
+        let screenshotActive = screenshots?.isActive == true
+        switch action {
+        case .record:
+            if !screenshotActive { coordinator?.trigger() }
+        case .screenshot:
+            screenshots?.trigger()
+        case .pinClipboard:
+            screenshots?.pinClipboard()
+        case .togglePins:
+            if !screenshotActive { pins?.toggleHidden() }
+        default:
+            break
         }
+    }
+
+    /// - Returns: `false` when the system refuses the shortcut, usually because another app holds it.
+    @discardableResult
+    private func registerGlobalShortcut(_ action: ShortcutAction) -> Bool {
+        guard let identifier = Self.identifiers[action] else { return true }
+        guard let combo = settings.combo(for: action) else {
+            HotkeyManager.shared.unregister(identifier)
+            return true
+        }
+        return HotkeyManager.shared.register(identifier, combo: combo) { [weak self] in
+            self?.run(action)
+        }
+    }
+
+    /// - Returns: the actions whose shortcut the system refused.
+    @discardableResult
+    private func registerGlobalShortcuts() -> [ShortcutAction] {
+        ShortcutAction.actions(in: .global).filter { !registerGlobalShortcut($0) }
     }
 
     /// Tries a new shortcut and falls back to the previous one if the system refuses it.
-    private func applyHotkey(_ combo: KeyCombo) -> Bool {
-        if registerHotkey(combo) {
-            settings.hotkey = combo
-            statusItem?.refreshShortcut()
+    private func applyGlobalShortcut(_ action: ShortcutAction, _ combo: KeyCombo?) -> Bool {
+        let previous = settings.combo(for: action)
+        settings.setCombo(combo, for: action)
+        if registerGlobalShortcut(action) {
             return true
         }
-        registerHotkey(settings.hotkey)
+        settings.setCombo(previous, for: action)
+        registerGlobalShortcut(action)
         return false
     }
 
-    private func setHotkeyCaptureActive(_ active: Bool) {
+    /// The global shortcuts are switched off while a new one is being typed in Settings.
+    private func setShortcutCaptureActive(_ active: Bool) {
         if active {
-            HotkeyManager.shared.unregister(.record)
+            for identifier in Self.identifiers.values {
+                HotkeyManager.shared.unregister(identifier)
+            }
         } else {
-            registerHotkey(settings.hotkey)
+            registerGlobalShortcuts()
         }
     }
 

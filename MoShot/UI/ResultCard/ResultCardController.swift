@@ -17,6 +17,11 @@ final class ResultCardController {
         self.settings = settings
     }
 
+    /// Where the card is on screen, when one is showing.
+    var frame: CGRect? {
+        panel?.frame
+    }
+
     /// Shows a card for `master`, replacing any card already on screen.
     func present(master: MasterRecording, format: OutputFormat) {
         dismiss(animated: false)

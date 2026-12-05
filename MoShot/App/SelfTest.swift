@@ -135,6 +135,81 @@ enum UIDemo {
     /// Opens the settings window at launch.
     static let settingsArgument = "--ui-settings"
 
+    /// `--ui-shot <step>`: opens the screenshot overlay and stops at the given state.
+    static let screenshotArgument = "--ui-shot"
+
+    static var screenshotStep: String? {
+        guard let index = CommandLine.arguments.firstIndex(of: screenshotArgument),
+              CommandLine.arguments.count > index + 1
+        else { return nil }
+        return CommandLine.arguments[index + 1]
+    }
+
+    /// Steps: `hover` (just the overlay), `select` (a region with the toolbar), `annotate`
+    /// (one of everything drawn), `pin` (a pinned picture), `pinrec` (a pinned picture moved
+    /// aside, then the recording walkthrough over it).
+    static func runScreenshot(
+        _ step: String, with screenshots: ScreenshotCoordinator, pins: PinManager, record: @escaping () -> Void
+    ) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            screenshots.trigger()
+            try? await Task.sleep(for: .milliseconds(1200))
+            guard let overlay = screenshots.debugOverlay, step != "hover" else { return }
+            let region = CGRect(x: 220, y: 160, width: 720, height: 420)
+            overlay.debugSetSelection(region)
+            guard step != "select" else { return }
+
+            var items: [Annotation] = []
+            var style = AnnotationStyle()
+            items.append(Annotation(kind: .rectangle, style: style, start: CGPoint(x: 250, y: 190), end: CGPoint(x: 430, y: 290)))
+            style.color = RGBAColor.presets[4]
+            items.append(Annotation(kind: .ellipse, style: style, start: CGPoint(x: 460, y: 190), end: CGPoint(x: 620, y: 290)))
+            style.color = RGBAColor.presets[0]
+            items.append(Annotation(kind: .arrow, style: style, start: CGPoint(x: 660, y: 280), end: CGPoint(x: 780, y: 200)))
+            style.color = RGBAColor.presets[3]
+            var pen = Annotation(kind: .pen, style: style)
+            pen.points = (0...40).map { CGPoint(x: 250 + CGFloat($0) * 4, y: 330 + sin(CGFloat($0) / 4) * 14) }
+            items.append(pen)
+            style.color = RGBAColor.presets[2]
+            var marker = Annotation(kind: .highlighter, style: style)
+            marker.points = [CGPoint(x: 460, y: 330), CGPoint(x: 640, y: 330)]
+            items.append(marker)
+            items.append(Annotation(kind: .mosaicRect, style: style, start: CGPoint(x: 680, y: 300), end: CGPoint(x: 900, y: 380)))
+            var blur = AnnotationStyle()
+            blur.mosaicBlur = true
+            items.append(Annotation(kind: .mosaicRect, style: blur, start: CGPoint(x: 680, y: 400), end: CGPoint(x: 900, y: 470)))
+            style.color = RGBAColor.presets[0]
+            var text = Annotation(kind: .text, style: style, start: CGPoint(x: 250, y: 400))
+            text.text = "MoShot 标注 Text"
+            text.textSize = AnnotationRenderer.textSize(text.text, style: style)
+            items.append(text)
+            style.textBackground = true
+            var label = Annotation(kind: .text, style: style, start: CGPoint(x: 250, y: 450))
+            label.text = "带底色"
+            label.textSize = AnnotationRenderer.textSize(label.text, style: style)
+            items.append(label)
+            style.color = RGBAColor.presets[4]
+            for index in 1...2 {
+                var number = Annotation(kind: .number, style: style, start: CGPoint(x: 420 + CGFloat(index) * 60, y: 450))
+                number.end = index == 2 ? CGPoint(x: 600, y: 520) : number.start
+                number.number = index
+                items.append(number)
+            }
+            overlay.document.perform { document in
+                for item in items { document.add(item) }
+            }
+            overlay.debugSelect(.arrow)
+            guard step == "pin" || step == "pinrec" else { return }
+            try? await Task.sleep(for: .milliseconds(800))
+            overlay.finish(.pin)
+            guard step == "pinrec", let pin = pins.pins.first else { return }
+            // Shifted, so the recording shows the picture apart from the screen under it.
+            pin.move(imageOriginTo: CGPoint(x: pin.imageFrame.minX + 90, y: pin.imageFrame.minY - 70), snapping: false)
+            record()
+        }
+    }
+
     static func run(with coordinator: RecordingCoordinator) {
         Task {
             try? await Task.sleep(for: .milliseconds(500))

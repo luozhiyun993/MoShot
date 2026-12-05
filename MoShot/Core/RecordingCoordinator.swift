@@ -48,6 +48,21 @@ final class RecordingCoordinator {
         machine.state
     }
 
+    /// Where the result card is on screen, when one is showing.
+    var resultCardFrame: CGRect? {
+        resultCard.frame
+    }
+
+    /// MoShot's own windows that recordings should show: the pinned pictures.
+    var windowsToKeep: () -> Set<CGWindowID> = { [] }
+
+    /// Call when pictures are pinned or closed, so a recording in progress follows along.
+    func keptWindowsChanged() {
+        guard settings.pinsInRecordings, let engine, machine.state == .countdown || machine.state == .recording else { return }
+        let ids = windowsToKeep()
+        Task { await engine.updateKeptWindows(ids) }
+    }
+
     // MARK: - Commands
 
     /// The global shortcut: start selecting when idle, stop when recording.
@@ -115,6 +130,7 @@ final class RecordingCoordinator {
                 self?.send(.cancel)
             }
             self.overlay = overlay
+            overlay.pinWindowIDs = windowsToKeep()
             overlay.present(preselectFullScreen: wantsFullScreen)
 
         case .dismissSelection:
@@ -180,7 +196,8 @@ final class RecordingCoordinator {
             capturesSystemAudio: wantsAudio && settings.captureSystemAudio,
             capturesMicrophone: wantsAudio && settings.captureMicrophone
                 && PermissionManager.microphoneStatus == .authorized,
-            outputURL: FileLocations.newMasterURL(id: recordingID)
+            outputURL: FileLocations.newMasterURL(id: recordingID),
+            keepWindowIDs: settings.pinsInRecordings ? windowsToKeep() : []
         )
 
         let engine = CaptureEngine(request: request) { [weak self] error in

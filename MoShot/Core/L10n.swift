@@ -7,7 +7,6 @@ enum L10n {
     static let recordRegion = tr("Record Region")
     static let recordFullScreen = tr("Record Full Screen")
     static let stopRecording = tr("Stop Recording")
-    static let openSaveFolder = tr("Open Save Folder")
     static let settingsMenu = tr("Settings…")
     static let quit = tr("Quit MoShot")
 
@@ -50,7 +49,6 @@ enum L10n {
     static let tabShortcuts = tr("Shortcuts")
     static let tabAbout = tr("About")
     static let launchAtLogin = tr("Launch at login")
-    static let saveLocation = tr("Save location")
     static let choose = tr("Choose…")
     static let keepMasters = tr("Keep original recordings for")
     static let cardDismiss = tr("Hide the result card")
@@ -78,7 +76,6 @@ enum L10n {
     static let pressShortcut = tr("Press shortcut…")
     static let shortcutNeedsModifier = tr("The shortcut must include ⌘ or ⌃.")
     static let shortcutTaken = tr("That shortcut is in use by another app.")
-    static let resetShortcut = tr("Reset")
     static let screenRecordingPermission = tr("Screen Recording")
     static let microphonePermission = tr("Microphone")
     static let granted = tr("Allowed")
@@ -100,6 +97,94 @@ enum L10n {
     static let lowDiskBody = tr("MoShot needs at least 500 MB of free space to record.")
     static let ok = tr("OK")
 
+    // Menu (screenshots and pins)
+    static let takeScreenshot = tr("Take Screenshot")
+    static let pinsMenu = tr("Pins")
+    static let pinClipboard = tr("Pin Clipboard Image")
+    static let hideAllPins = tr("Hide All Pins")
+    static let showAllPins = tr("Show All Pins")
+    static let restoreClosedPin = tr("Restore Last Closed Pin")
+    static let closeAllPins = tr("Close All Pins")
+    static let openRecordingsFolder = tr("Open Recordings Folder")
+    static let openScreenshotsFolder = tr("Open Screenshots Folder")
+
+    // Screenshot overlay
+    static let screenshotHint = tr("Click to take the highlighted area · Drag to select · Scroll to change level · Return to copy")
+    static let targetScreen = tr("Screen")
+    static let pinnedImage = tr("Pinned image")
+    static let toolShape = tr("Shape")
+    static let toolArrow = tr("Arrow")
+    static let toolPen = tr("Pen")
+    static let toolHighlighter = tr("Highlighter")
+    static let toolMosaic = tr("Mosaic")
+    static let toolText = tr("Text")
+    static let toolNumber = tr("Number")
+    static let toolEraser = tr("Eraser")
+    static let toolPointer = tr("Move and resize")
+    static let undo = tr("Undo")
+    static let redo = tr("Redo")
+    static let pinToScreen = tr("Pin to Screen")
+    static let save = tr("Save")
+    static let color = tr("Color")
+    static let lineWidth = tr("Line width")
+    static let rectangle = tr("Rectangle")
+    static let ellipse = tr("Ellipse")
+    static let line = tr("Line")
+    static let outline = tr("Outline")
+    static let filled = tr("Filled")
+    static let mosaicBrush = tr("Brush over")
+    static let mosaicArea = tr("Cover an area")
+    static let pixelate = tr("Pixelate")
+    static let blur = tr("Blur")
+    static let strength = tr("Strength")
+    static let textSize = tr("Size")
+    static let textBackground = tr("Text background")
+    static let copyColor = tr("Copy the color under the pointer")
+
+    // Screenshot results
+    static let copiedToast = tr("Copied")
+    static let copiedAndSaved = tr("Copied and saved")
+    static let screenshotSaved = tr("Screenshot saved")
+    static let screenshotFailed = tr("Screenshot failed")
+    static let copyFailed = tr("Could not copy the image")
+    static let noImageOnClipboard = tr("No image on the clipboard")
+
+    // Pins
+    static let copyImage = tr("Copy Image")
+    static let zoom = tr("Zoom")
+    static let opacity = tr("Opacity")
+    static let showShadow = tr("Show Shadow")
+    static let resetZoom = tr("Reset zoom to 100%")
+
+    // Settings (screenshots)
+    static let tabScreenshot = tr("Screenshot")
+    static let recordingsLocation = tr("Recordings folder")
+    static let screenshotsLocation = tr("Screenshots folder")
+    static let imageFormat = tr("Image format")
+    static let retinaScale = tr("On Retina displays, save at")
+    static let scaleNative = tr("2x (every pixel)")
+    static let scaleHalf = tr("1x (smaller file)")
+    static let showMagnifier = tr("Show the magnifier while selecting")
+    static let smartDetect = tr("Highlight the window under the pointer")
+    static let enterAction = tr("Return and double-click")
+    static let enterCopies = tr("Copy")
+    static let enterCopiesAndSaves = tr("Copy and save")
+    static let showCardAfterSave = tr("Show the result card after saving")
+    static let pinShadow = tr("Pins have a shadow")
+    static let pinsInRecordings = tr("Pins appear in recordings")
+
+    // Settings (shortcuts)
+    static let shortcutsGlobal = tr("Everywhere")
+    static let shortcutsScreenshot = tr("While taking a screenshot")
+    static let shortcutsPin = tr("On a selected pin")
+    static let togglePins = tr("Show or hide all pins")
+    static let shortcutNone = tr("None")
+    static let restoreDefaults = tr("Restore Defaults")
+    static let replace = tr("Replace")
+    static let shortcutReserved = tr("That key always keeps its own meaning here.")
+    static let shortcutHelp = tr("Click a shortcut and press the new keys. ⌫ removes it, Esc leaves it as it was.")
+    static let shortcutFixedKeys = tr("Esc, Return, Space, Tab, Delete and the arrow keys cannot be changed.")
+
     // Formats with arguments
     static func seconds(_ value: Int) -> String {
         String(format: tr("%lld s"), value)
@@ -119,6 +204,57 @@ enum L10n {
 
     static func version(_ value: String) -> String {
         String(format: tr("Version %@"), value)
+    }
+
+    static func copiedColor(_ value: String) -> String {
+        String(format: tr("Copied %@"), value)
+    }
+
+    static func saveFailed(_ value: String) -> String {
+        String(format: tr("Could not save: %@"), value)
+    }
+
+    static func shortcutConflict(_ value: String) -> String {
+        String(format: tr("Already used by “%@”."), value)
+    }
+
+    static func name(for action: ShortcutAction) -> String {
+        switch action {
+        case .record: shortcutRecord
+        case .screenshot: takeScreenshot
+        case .pinClipboard: pinClipboard
+        case .togglePins: togglePins
+        case .toolPointer: toolPointer
+        case .toolRectangle: rectangle
+        case .toolEllipse: ellipse
+        case .toolArrow: toolArrow
+        case .toolLine: line
+        case .toolPen: toolPen
+        case .toolHighlighter: toolHighlighter
+        case .toolMosaic: toolMosaic
+        case .toolText: toolText
+        case .toolNumber: toolNumber
+        case .toolEraser: toolEraser
+        case .undo: undo
+        case .redo: redo
+        case .copy: copy
+        case .save: save
+        case .saveAs: saveAs
+        case .pin: pinToScreen
+        case .copyColor: copyColor
+        case .pinCopy: copyImage
+        case .pinSave: saveAs
+        case .pinClose: close
+        case .pinResetZoom: resetZoom
+        }
+    }
+
+    static func name(for group: ShortcutGroup) -> String {
+        switch group {
+        case .global: shortcutsGlobal
+        case .screenshot: shortcutsScreenshot
+        case .pin: shortcutsPin
+        }
     }
 
     private static func tr(_ key: String) -> String {

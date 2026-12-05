@@ -22,6 +22,11 @@ enum FileLocations {
         return movies.appendingPathComponent("MoShot", isDirectory: true)
     }
 
+    static var defaultScreenshotDirectory: URL {
+        let pictures = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
+        return pictures.appendingPathComponent("MoShot", isDirectory: true)
+    }
+
     static func ensureDirectory(_ url: URL) throws {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     }

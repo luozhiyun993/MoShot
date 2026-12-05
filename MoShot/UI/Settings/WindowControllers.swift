@@ -32,6 +32,12 @@ final class SettingsWindowController {
 @MainActor
 final class PermissionGuideController {
     private var window: NSWindow?
+    /// What the relaunched app should do first, so the user ends up where they were going.
+    private let relaunchArgument: String
+
+    init(relaunchArgument: String = AppDelegate.startSelectionArgument) {
+        self.relaunchArgument = relaunchArgument
+    }
 
     func show() {
         if window == nil {
@@ -40,9 +46,9 @@ final class PermissionGuideController {
                     PermissionManager.requestScreenRecordingAccess()
                     PermissionManager.openScreenRecordingSettings()
                 },
-                onRestart: {
+                onRestart: { [relaunchArgument] in
                     // Pick up where the user left off: go straight to selecting after the restart.
-                    PermissionManager.relaunch(arguments: [AppDelegate.startSelectionArgument])
+                    PermissionManager.relaunch(arguments: [relaunchArgument])
                 },
                 onLater: { [weak self] in self?.window?.close() }
             )

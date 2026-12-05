@@ -7,6 +7,9 @@ final class HotkeyManager {
     enum Identifier: UInt32 {
         case record = 1
         case cancelCountdown = 2
+        case screenshot = 3
+        case pinClipboard = 4
+        case togglePins = 5
     }
 
     static let shared = HotkeyManager()

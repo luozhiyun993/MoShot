@@ -12,6 +12,9 @@ struct CaptureRequest: Sendable {
     var capturesSystemAudio: Bool
     var capturesMicrophone: Bool
     var outputURL: URL
+    /// MoShot's own windows that belong in the recording (pinned pictures). Its other windows,
+    /// such as the control bar, are always left out.
+    var keepWindowIDs: Set<CGWindowID> = []
 }
 
 enum CaptureError: LocalizedError {
@@ -76,10 +79,12 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
         guard let display = content.displays.first(where: { $0.displayID == request.displayID }) else {
             throw CaptureError.displayNotFound
         }
-        // Leave MoShot's own windows (selection border, control bar, result card) out of the picture.
+        // Leave MoShot's own windows (selection border, control bar, result card) out of the picture,
+        // except the pinned pictures the request asks to keep.
         let ownProcess = ProcessInfo.processInfo.processIdentifier
         let ownApplications = content.applications.filter { $0.processID == ownProcess }
-        let filter = SCContentFilter(display: display, excludingApplications: ownApplications, exceptingWindows: [])
+        let kept = content.windows.filter { request.keepWindowIDs.contains($0.windowID) }
+        let filter = SCContentFilter(display: display, excludingApplications: ownApplications, exceptingWindows: kept)
 
         let stream: SCStream
         do {
@@ -94,6 +99,20 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
 
         let box = UncheckedSendable(stream)
         try await onQueue { self.stream = box.value }
+    }
+
+    /// Changes which of MoShot's own windows the running stream shows, for pictures pinned or
+    /// closed while recording. Failures leave the stream as it was.
+    func updateKeptWindows(_ ids: Set<CGWindowID>) async {
+        guard let stream = try? await onQueue({ UncheckedSendable(self.stream) }).value,
+              let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
+              let display = content.displays.first(where: { $0.displayID == request.displayID })
+        else { return }
+        let ownProcess = ProcessInfo.processInfo.processIdentifier
+        let ownApplications = content.applications.filter { $0.processID == ownProcess }
+        let kept = content.windows.filter { ids.contains($0.windowID) }
+        let filter = SCContentFilter(display: display, excludingApplications: ownApplications, exceptingWindows: kept)
+        try? await stream.updateContentFilter(filter)
     }
 
     private func startStream(filter: SCContentFilter, systemAudio: Bool) async throws -> SCStream {

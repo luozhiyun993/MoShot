@@ -48,20 +48,22 @@ enum OverlayLayout {
     }
 
     /// Drags one handle of `rect` to `point`, keeping the opposite edges fixed.
-    static func resize(_ rect: CGRect, handle: Handle, to point: CGPoint, in bounds: CGRect) -> CGRect {
+    static func resize(
+        _ rect: CGRect, handle: Handle, to point: CGPoint, in bounds: CGRect, minimum: CGFloat = minimumSelection
+    ) -> CGRect {
         let p = CGPoint(
             x: min(max(point.x, bounds.minX), bounds.maxX),
             y: min(max(point.y, bounds.minY), bounds.maxY)
         )
         var minX = rect.minX, maxX = rect.maxX, minY = rect.minY, maxY = rect.maxY
         switch handle {
-        case .topLeft, .left, .bottomLeft: minX = min(p.x, maxX - minimumSelection)
-        case .topRight, .right, .bottomRight: maxX = max(p.x, minX + minimumSelection)
+        case .topLeft, .left, .bottomLeft: minX = min(p.x, maxX - minimum)
+        case .topRight, .right, .bottomRight: maxX = max(p.x, minX + minimum)
         case .top, .bottom: break
         }
         switch handle {
-        case .topLeft, .top, .topRight: minY = min(p.y, maxY - minimumSelection)
-        case .bottomLeft, .bottom, .bottomRight: maxY = max(p.y, minY + minimumSelection)
+        case .topLeft, .top, .topRight: minY = min(p.y, maxY - minimum)
+        case .bottomLeft, .bottom, .bottomRight: maxY = max(p.y, minY + minimum)
         case .left, .right: break
         }
         return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)

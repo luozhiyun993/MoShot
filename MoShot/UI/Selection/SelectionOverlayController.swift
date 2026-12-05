@@ -61,8 +61,11 @@ final class SelectionOverlayController {
 
     private var contexts: [ScreenContext] = []
     private var toolbarHost: NSHostingView<SelectionToolbar>?
-    /// On-screen windows of other apps, front to back, in Core Graphics global coordinates.
-    private var windowFrames: [CGRect] = []
+    /// Finds the window under the pointer; shared with the screenshot overlay, so menus and the
+    /// Dock can be picked here too.
+    private var detector = TargetDetector(windows: [], displays: [])
+    /// Pinned pictures count as windows the user can pick.
+    var pinWindowIDs: Set<CGWindowID> = []
 
     private(set) var activeScreen: Int?
     private(set) var selection: CGRect?
@@ -76,7 +79,7 @@ final class SelectionOverlayController {
     // MARK: - Presenting
 
     func present(preselectFullScreen: Bool) {
-        windowFrames = Self.currentWindowFrames()
+        detector = TargetDetector.current(keeping: pinWindowIDs, pinName: L10n.pinnedImage)
         let mouse = NSEvent.mouseLocation
         var keyIndex = 0
 
@@ -187,7 +190,7 @@ final class SelectionOverlayController {
         guard contexts.indices.contains(index) else { return nil }
         let context = contexts[index]
         let global = CGPoint(x: point.x + context.displayBounds.minX, y: point.y + context.displayBounds.minY)
-        guard let frame = windowFrames.first(where: { $0.contains(global) }) else { return nil }
+        guard let frame = detector.chain(at: global).last(where: { $0.kind == .window })?.rect else { return nil }
         let local = frame.offsetBy(dx: -context.displayBounds.minX, dy: -context.displayBounds.minY)
         let clipped = local.intersection(context.view.bounds)
         return clipped.isNull || !OverlayLayout.isLargeEnough(clipped) ? nil : clipped
@@ -240,27 +243,5 @@ final class SelectionOverlayController {
         let origin = OverlayLayout.barOrigin(selection: rect, barSize: size, bounds: view.bounds)
         host.frame = CGRect(origin: origin, size: size)
         host.isHidden = false
-    }
-
-    // MARK: - Window list
-
-    private static func currentWindowFrames() -> [CGRect] {
-        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
-        guard let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else {
-            return []
-        }
-        let ownProcess = Int(ProcessInfo.processInfo.processIdentifier)
-        var frames: [CGRect] = []
-        for entry in list {
-            guard (entry[kCGWindowLayer as String] as? Int) == 0,
-                  (entry[kCGWindowOwnerPID as String] as? Int) != ownProcess,
-                  (entry[kCGWindowAlpha as String] as? Double ?? 1) > 0,
-                  let boundsDictionary = entry[kCGWindowBounds as String] as? NSDictionary,
-                  let frame = CGRect(dictionaryRepresentation: boundsDictionary as CFDictionary),
-                  frame.width >= 60, frame.height >= 60
-            else { continue }
-            frames.append(frame)
-        }
-        return frames
     }
 }
