@@ -392,6 +392,23 @@
         }
       }
     },
+    "Copied %lld characters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied %lld characters"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制 %lld 个字"
+          }
+        }
+      }
+    },
     "Copied and saved": {
       "extractionState": "manual",
       "localizations": {
@@ -473,6 +490,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "复制并保存"
+          }
+        }
+      }
+    },
+    "Copy recognized text right away, without the result panel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy recognized text right away, without the result panel"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "识别后直接复制，不显示结果面板"
           }
         }
       }
@@ -613,6 +647,23 @@
         }
       }
     },
+    "Drag over the text to recognize · Click a window · Esc to cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag over the text to recognize · Click a window · Esc to cancel"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "框选要识别的文字 · 单击选窗口 · Esc 取消"
+          }
+        }
+      }
+    },
     "Drag the preview into a chat": {
       "extractionState": "manual",
       "localizations": {
@@ -660,6 +711,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "椭圆"
+          }
+        }
+      }
+    },
+    "English only": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "English only"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅英文"
           }
         }
       }
@@ -970,6 +1038,23 @@
         }
       }
     },
+    "Japanese + English": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Japanese + English"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日文 + 英文"
+          }
+        }
+      }
+    },
     "Keep original recordings for": {
       "extractionState": "manual",
       "localizations": {
@@ -983,6 +1068,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "母带保留时间"
+          }
+        }
+      }
+    },
+    "Korean + English": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Korean + English"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "韩文 + 英文"
           }
         }
       }
@@ -1085,6 +1187,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "粗细"
+          }
+        }
+      }
+    },
+    "Maximum length reached": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum length reached"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已到最大长度"
+          }
+        }
+      }
+    },
+    "Merge lines": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge lines"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合并换行"
           }
         }
       }
@@ -1272,6 +1408,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "不限制"
+          }
+        }
+      }
+    },
+    "No text found": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No text found"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有识别到文字"
           }
         }
       }
@@ -1735,6 +1888,57 @@
         }
       }
     },
+    "Recognize Text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recognize Text"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "识别文字"
+          }
+        }
+      }
+    },
+    "Recognize text in the selection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recognize text in the selection"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "识别选区里的文字"
+          }
+        }
+      }
+    },
+    "Recognized text · %lld characters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recognized text · %lld characters"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "识别结果 · %lld 字"
+          }
+        }
+      }
+    },
     "Record Full Screen": {
       "extractionState": "manual",
       "localizations": {
@@ -1901,6 +2105,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "替换"
+          }
+        }
+      }
+    },
+    "Request Access": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request Access"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请求授权"
           }
         }
       }
@@ -2160,6 +2381,57 @@
         }
       }
     },
+    "Scroll down inside the frame": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scroll down inside the frame"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在框内向下滚动"
+          }
+        }
+      }
+    },
+    "Scrolling Screenshot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrolling Screenshot"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "长截图"
+          }
+        }
+      }
+    },
+    "Scrolling too fast — scroll back a little": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrolling too fast — scroll back a little"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "滚动太快，往回滚一点"
+          }
+        }
+      }
+    },
     "Select a region, record it, drop it into a chat.": {
       "extractionState": "manual",
       "localizations": {
@@ -2364,6 +2636,23 @@
         }
       }
     },
+    "Simplified Chinese + English": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simplified Chinese + English"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "简体中文 + 英文"
+          }
+        }
+      }
+    },
     "Size": {
       "extractionState": "manual",
       "localizations": {
@@ -2534,6 +2823,23 @@
         }
       }
     },
+    "System dialogs such as the save panel switch after MoShot restarts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System dialogs such as the save panel switch after MoShot restarts."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存面板等系统对话框在重启 MoShot 后切换。"
+          }
+        }
+      }
+    },
     "Take Screenshot": {
       "extractionState": "manual",
       "localizations": {
@@ -2547,23 +2853,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "截图"
-          }
-        }
-      }
-    },
-    "Takes effect after restarting MoShot.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Takes effect after restarting MoShot."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重启 MoShot 后生效。"
           }
         }
       }
@@ -2598,6 +2887,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "文字底色"
+          }
+        }
+      }
+    },
+    "Text recognition failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text recognition failed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字识别失败"
+          }
+        }
+      }
+    },
+    "Text recognition language": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text recognition language"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字识别语言"
           }
         }
       }
@@ -2649,6 +2972,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "快捷键需要包含 ⌘ 或 ⌃。"
+          }
+        }
+      }
+    },
+    "Traditional Chinese + English": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traditional Chinese + English"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "繁体中文 + 英文"
           }
         }
       }

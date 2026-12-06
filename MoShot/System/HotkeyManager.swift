@@ -10,6 +10,10 @@ final class HotkeyManager {
         case screenshot = 3
         case pinClipboard = 4
         case togglePins = 5
+        case recognizeText = 6
+        /// Return and Esc while a scrolling screenshot is being taken.
+        case scrollFinish = 7
+        case scrollCancel = 8
     }
 
     static let shared = HotkeyManager()

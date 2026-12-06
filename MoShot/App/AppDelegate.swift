@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Passed to the relaunched app after the user grants Screen Recording permission.
     static let startSelectionArgument = "--start-selection"
     static let startScreenshotArgument = "--start-screenshot"
+    static let startTextRecognitionArgument = "--start-text-recognition"
     static let selfTestArgument = "--self-test"
 
     /// Debug walkthroughs open the settings window on a given tab (`--ui-settings <index>`).
@@ -32,7 +33,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let arguments = CommandLine.arguments
         if arguments.contains(Self.selfTestArgument) {
             Task {
-                let passed = await SelfTest.run(withAudio: arguments.contains("--audio"))
+                let passed: Bool
+                if arguments.contains(SelfTest.textArgument) {
+                    passed = await SelfTest.runTextRecognition()
+                } else if arguments.contains(SelfTest.scrollArgument) {
+                    passed = await SelfTest.runScrollCapture()
+                } else {
+                    passed = await SelfTest.run(withAudio: arguments.contains("--audio"))
+                }
                 exit(passed ? 0 : 1)
             }
             return
@@ -67,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings: settings,
             actions: .init(
                 screenshot: { [weak screenshots] in screenshots?.trigger() },
+                recognizeText: { [weak screenshots] in screenshots?.recognizeText() },
                 recordRegion: { [weak self] in
                     guard self?.screenshots?.isActive != true else { return }
                     self?.coordinator?.startRegionSelection()
@@ -106,19 +115,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // The first look at the window list in a new process is slow; do it before it matters.
         _ = TargetDetector.current(keeping: [], pinName: "")
-        Task.detached(priority: .utility) { await ScreenSnapshot.warmUp() }
+        let textLanguage = settings.textLanguage
+        Task.detached(priority: .utility) {
+            await ScreenSnapshot.warmUp()
+            // Loading the text model is the slow part of the first recognition.
+            await TextRecognizer.warmUp(language: textLanguage)
+        }
 
         if arguments.contains(Self.startSelectionArgument) {
             coordinator.startRegionSelection()
         } else if arguments.contains(Self.startScreenshotArgument) {
             screenshots.trigger()
+        } else if arguments.contains(Self.startTextRecognitionArgument) {
+            screenshots.recognizeText()
         }
         #if DEBUG
+        UIDemo.dumpWindowsIfAsked()
         if arguments.contains(UIDemo.argument) {
             UIDemo.run(with: coordinator)
         }
         if arguments.contains(UIDemo.settingsArgument) {
             settingsWindow.show()
+            // `--ui-language <code>`: change the language a moment later, the way the picker does.
+            if let index = arguments.firstIndex(of: UIDemo.languageArgument), arguments.count > index + 1 {
+                let code = arguments[index + 1]
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [settings] in
+                    settings.languageOverride = code == "system" ? "" : code
+                }
+            }
         }
         if let step = UIDemo.screenshotStep {
             UIDemo.runScreenshot(step, with: screenshots, pins: pins) { UIDemo.run(with: coordinator) }
@@ -133,7 +157,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Global shortcuts
 
     private static let identifiers: [ShortcutAction: HotkeyManager.Identifier] = [
-        .record: .record, .screenshot: .screenshot, .pinClipboard: .pinClipboard, .togglePins: .togglePins,
+        .record: .record, .screenshot: .screenshot, .recognizeText: .recognizeText,
+        .pinClipboard: .pinClipboard, .togglePins: .togglePins,
     ]
 
     /// Recording and screenshots share the screen: while one is up, the other's shortcut does nothing.
@@ -144,6 +169,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if !screenshotActive { coordinator?.trigger() }
         case .screenshot:
             screenshots?.trigger()
+        case .recognizeText:
+            screenshots?.recognizeText()
         case .pinClipboard:
             screenshots?.pinClipboard()
         case .togglePins:

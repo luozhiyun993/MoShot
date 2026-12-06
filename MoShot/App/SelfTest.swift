@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import Foundation
+import ScreenCaptureKit
 
 /// `MoShot --self-test [--audio]`: records a small region of the main display for a few seconds
 /// without any UI, exports it both ways and prints what came out. Run the binary from a terminal
@@ -120,9 +121,338 @@ enum SelfTest {
         }
     }
 
+    // MARK: - Text recognition
+
+    static let textArgument = "--ocr"
+
+    /// `--self-test --ocr`: draws ten lines of mixed Chinese and English the way a screen shows
+    /// them, recognises them and counts the wrong characters. Needs no permission.
+    static func runTextRecognition() async -> Bool {
+        func log(_ message: String) {
+            FileHandle.standardOutput.write(Data(("[self-test] " + message + "\n").utf8))
+        }
+        let lines = [
+            "MoShot 是一个 macOS 菜单栏工具，按 ⌃⌘R 框选区域后开始录屏。",
+            "录制结果默认不自动复制到剪贴板，可以在设置里修改。",
+            "The quick brown fox jumps over the lazy dog, 1234567890.",
+            "let image = try await SCScreenshotManager.captureImage(contentFilter: filter)",
+            "长截图需要处理滚动拼接；文字识别使用系统自带的能力，全部在本机完成。",
+            "价格：¥128.50，折扣 15%，订单号 A7X-20261206-0093。",
+            "Error: failed to open file “config.json” (No such file or directory)",
+            "第三季度营收同比增长 23.4%，净利润 5.6 亿元，超出市场预期。",
+            "https://github.com/luozhiyun993/MoShot/releases/tag/v0.2.0",
+            "设置 → 隐私与安全性 → 录屏与系统录音，然后重新启动应用。",
+        ]
+        let fontSize: CGFloat = 13, scale: CGFloat = 2, lineHeight = fontSize * 1.7
+        let width: CGFloat = 760, height = lineHeight * CGFloat(lines.count) + 24
+        guard let context = CGContext(
+            data: nil, width: Int(width * scale), height: Int(height * scale), bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            log("FAILED: no bitmap")
+            return false
+        }
+        context.scaleBy(x: scale, y: scale)
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: fontSize), .foregroundColor: NSColor(white: 0.1, alpha: 1),
+        ]
+        for (index, line) in lines.enumerated() {
+            (line as NSString).draw(
+                at: CGPoint(x: 16, y: height - 12 - lineHeight * CGFloat(index + 1) + 4), withAttributes: attributes
+            )
+        }
+        NSGraphicsContext.current = nil
+        guard let image = context.makeImage() else {
+            log("FAILED: no image")
+            return false
+        }
+
+        func strip(_ text: String) -> [Character] { Array(text.filter { !$0.isWhitespace }) }
+        do {
+            var text = ""
+            for round in 1...2 {
+                let started = CFAbsoluteTimeGetCurrent()
+                text = try await TextRecognizer.recognize(image, language: .simplifiedChinese)
+                log("\(round == 1 ? "first" : "second") request: \(Int((CFAbsoluteTimeGetCurrent() - started) * 1000)) ms")
+            }
+            let recognised = text.components(separatedBy: "\n")
+            for line in recognised { log("    " + line) }
+            let expected = strip(lines.joined()), got = strip(text)
+            let errors = editDistance(expected, got)
+            let rate = Double(errors) / Double(expected.count)
+            log("\(image.width)x\(image.height) px, \(recognised.count) lines (expected \(lines.count)), "
+                + "\(errors) wrong of \(expected.count) characters (\(String(format: "%.1f", rate * 100))%)")
+            let passed = rate <= 0.05 && recognised.count == lines.count
+            log(passed ? "PASSED" : "FAILED: more than 5% wrong, or the lines came out differently")
+            return passed
+        } catch {
+            log("FAILED: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    // MARK: - Scrolling screenshot
+
+    static let scrollArgument = "--scroll"
+
+    /// `--self-test --scroll [--window]`: opens a window with a long page, scrolls it from top to
+    /// bottom in uneven steps, stitches what the screen showed and compares the result with the
+    /// page drawn directly. With `--window` only that window is watched, so the test does not
+    /// depend on what else is on the screen; without it the display is, as in real use.
+    static func runScrollCapture() async -> Bool {
+        func log(_ message: String) {
+            FileHandle.standardOutput.write(Data(("[self-test] " + message + "\n").utf8))
+        }
+        guard PermissionManager.hasScreenRecordingAccess else {
+            log("SKIPPED: no Screen Recording permission for this process")
+            return false
+        }
+        let test = ScrollTestWindow()
+        test.show()
+        defer { test.close() }
+        try? await Task.sleep(for: .milliseconds(600))
+        guard let screen = test.window.screen,
+              let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+        else {
+            log("FAILED: the test window is on no screen")
+            return false
+        }
+        let scale = screen.backingScaleFactor
+        let isolated = CommandLine.arguments.contains("--window")
+        let region = isolated ? test.rectInWindow : test.rectOnScreen
+        var request = ScrollCaptureEngine.Request(
+            displayID: CGDirectDisplayID(number.uint32Value), sourceRect: region,
+            pixelWidth: Int(region.width * scale), pixelHeight: Int(region.height * scale),
+            previewWidth: 240, previewHeight: 800
+        )
+        if isolated {
+            request.isolatedWindow = test.windowID
+        } else {
+            request.keptWindows = [test.windowID]
+        }
+
+        let progress = ScrollTestProgress()
+        let engine = ScrollCaptureEngine(
+            request: request,
+            onUpdate: { update in MainActor.assumeIsolated { progress.record(update) } },
+            onStopped: { error in
+                FileHandle.standardOutput.write(Data("[self-test] stream stopped: \(error.localizedDescription)\n".utf8))
+            }
+        )
+        do {
+            try await engine.start()
+        } catch {
+            log("FAILED: \(error.localizedDescription)")
+            return false
+        }
+        try? await Task.sleep(for: .milliseconds(500))
+
+        let steps: [CGFloat] = [6, 14, 22, 9, 31, 18, 40, 12]
+        var offset: CGFloat = 0
+        var index = 0
+        let started = CFAbsoluteTimeGetCurrent()
+        while offset < test.maximumOffset {
+            offset = min(offset + steps[index % steps.count], test.maximumOffset)
+            // Now and then a little way back up, as people do.
+            if index % 20 == 19, offset < test.maximumOffset { offset -= 24 }
+            test.scroll(to: offset)
+            index += 1
+            try? await Task.sleep(for: .milliseconds(16))
+        }
+        let scrolled = CFAbsoluteTimeGetCurrent() - started
+        try? await Task.sleep(for: .milliseconds(700))
+        let image = await engine.finish()
+
+        guard let image, let expected = test.renderPage() else {
+            log("FAILED: no picture")
+            return false
+        }
+        log("\(isolated ? "window" : "display") capture, region \(request.pixelWidth)x\(request.pixelHeight) px, "
+            + "\(index) scroll steps in \(String(format: "%.1f", scrolled)) s, \(progress.updates) updates, "
+            + "warned \(progress.warnings) times, last state \(progress.state)")
+        log("stitched \(image.width)x\(image.height) px, expected \(expected.width)x\(expected.height) px")
+        guard image.width == expected.width, image.height == expected.height,
+              let a = grayPixels(image), let b = grayPixels(expected)
+        else {
+            log("FAILED: the stitched picture has the wrong size")
+            return false
+        }
+        // The two pictures were drawn by different routes; allow each row a small average error.
+        var badRows = 0, worst = 0.0
+        var badList: [Int] = []
+        for y in 0..<image.height {
+            var sum = 0
+            for x in 0..<image.width {
+                sum += abs(Int(a[y * image.width + x]) - Int(b[y * image.width + x]))
+            }
+            let mean = Double(sum) / Double(image.width)
+            worst = max(worst, mean)
+            if mean > 6 {
+                badRows += 1
+                if badList.count < 12 { badList.append(y) }
+            }
+        }
+        if !badList.isEmpty { log("first rows that differ: \(badList)") }
+        log("rows that differ from the page: \(badRows) of \(image.height) (largest mean difference \(String(format: "%.1f", worst)) of 255)")
+        let passed = badRows == 0
+        log(passed ? "PASSED" : "FAILED")
+        return passed
+    }
+
+    private static func grayPixels(_ image: CGImage) -> [UInt8]? {
+        var pixels = [UInt8](repeating: 0, count: image.width * image.height)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+                bytesPerRow: image.width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+            ) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            return true
+        }
+        return drawn ? pixels : nil
+    }
+
+    private static func editDistance(_ a: [Character], _ b: [Character]) -> Int {
+        guard !a.isEmpty, !b.isEmpty else { return max(a.count, b.count) }
+        var previous = Array(0...b.count)
+        for i in 1...a.count {
+            var current = [i] + Array(repeating: 0, count: b.count)
+            for j in 1...b.count {
+                current[j] = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1))
+            }
+            previous = current
+        }
+        return previous[b.count]
+    }
+
     private static func size(of url: URL) -> Int64 {
         let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
         return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+    }
+}
+
+/// What the scrolling self-test heard from the engine.
+@MainActor
+private final class ScrollTestProgress {
+    var updates = 0
+    var warnings = 0
+    var state = ScrollCaptureUpdate.State.waiting
+
+    func record(_ update: ScrollCaptureUpdate) {
+        updates += 1
+        if update.state == .lost, state != .lost { warnings += 1 }
+        if update.state != state {
+            FileHandle.standardOutput.write(Data("[self-test] \(state) -> \(update.state) at \(update.height) px\n".utf8))
+        }
+        state = update.state
+    }
+}
+
+/// A window with a long page in it that scrolls on command, for checking scrolling screenshots
+/// without touching the mouse.
+@MainActor
+final class ScrollTestWindow {
+    private final class PageView: NSView {
+        override var isFlipped: Bool { true }
+
+        override func draw(_ dirtyRect: NSRect) {
+            NSColor.white.setFill()
+            bounds.fill()
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor(white: 0.1, alpha: 1),
+            ]
+            var y: CGFloat = 16
+            var line = 1
+            while y < bounds.height - 220 {
+                if line % 17 == 0 {
+                    let height = CGFloat(60 + (line * 37) % 140)
+                    NSColor(hue: CGFloat((line * 53) % 100) / 100, saturation: 0.55, brightness: 0.85, alpha: 1).setFill()
+                    CGRect(x: 24, y: y, width: bounds.width * 0.6, height: height).fill()
+                    y += height + 18
+                } else {
+                    let text = "\(line)  长截图 scrolling screenshot · 第 \(line) 行 · \(line * line) "
+                        + String(repeating: "#", count: line % 23)
+                    (text as NSString).draw(at: CGPoint(x: 24, y: y), withAttributes: attributes)
+                    y += 26
+                }
+                line += 1
+            }
+            ("— end of the page · 到底了 —" as NSString).draw(at: CGPoint(x: 24, y: bounds.height - 60), withAttributes: attributes)
+        }
+    }
+
+    static let visibleSize = CGSize(width: 640, height: 480)
+    static let pageHeight: CGFloat = 4200
+
+    let window: NSWindow
+    private let scrollView: NSScrollView
+    private let page: PageView
+
+    init() {
+        let visible = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1280, height: 800)
+        let size = Self.visibleSize
+        window = NSWindow(
+            contentRect: CGRect(x: (visible.midX - size.width / 2).rounded(), y: (visible.midY - size.height / 2).rounded(), width: size.width, height: size.height),
+            styleMask: [.titled], backing: .buffered, defer: false
+        )
+        window.title = "MoShot scroll test"
+        window.level = .floating
+        window.isReleasedWhenClosed = false
+        scrollView = NSScrollView(frame: CGRect(origin: .zero, size: size))
+        scrollView.hasVerticalScroller = false
+        scrollView.drawsBackground = true
+        scrollView.backgroundColor = .white
+        page = PageView(frame: CGRect(x: 0, y: 0, width: size.width, height: Self.pageHeight))
+        scrollView.documentView = page
+        window.contentView = scrollView
+    }
+
+    func show() {
+        window.orderFrontRegardless()
+    }
+
+    func close() {
+        window.orderOut(nil)
+    }
+
+    var windowID: CGWindowID { CGWindowID(window.windowNumber) }
+    var maximumOffset: CGFloat { Self.pageHeight - Self.visibleSize.height }
+
+    func scroll(to offset: CGFloat) {
+        scrollView.contentView.scroll(to: CGPoint(x: 0, y: offset))
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+    }
+
+    /// The region to capture stays this far inside the page area, clear of the window's border
+    /// and rounded corners.
+    static let margin: CGFloat = 12
+
+    /// The region in the window's own points, origin top-left.
+    var rectInWindow: CGRect {
+        CGRect(x: 0, y: window.frame.height - Self.visibleSize.height, width: Self.visibleSize.width, height: Self.visibleSize.height)
+            .insetBy(dx: Self.margin, dy: Self.margin)
+    }
+
+    /// The region in its screen's points, origin top-left.
+    var rectOnScreen: CGRect {
+        let frame = window.convertToScreen(scrollView.frame)
+        let screen = window.screen?.frame ?? frame
+        return CGRect(x: frame.minX - screen.minX, y: screen.maxY - frame.maxY, width: frame.width, height: frame.height)
+            .insetBy(dx: Self.margin, dy: Self.margin)
+    }
+
+    /// What a scrolling screenshot of the region, scrolled from top to bottom, should come out as.
+    func renderPage() -> CGImage? {
+        guard let representation = page.bitmapImageRepForCachingDisplay(in: page.bounds) else { return nil }
+        page.cacheDisplay(in: page.bounds, to: representation)
+        guard let image = representation.cgImage else { return nil }
+        let scale = CGFloat(image.width) / page.bounds.width
+        return image.cropping(to: CGRect(x: 0, y: 0, width: image.width, height: image.height)
+            .insetBy(dx: Self.margin * scale, dy: Self.margin * scale))
     }
 }
 
@@ -134,9 +464,74 @@ enum UIDemo {
     static let argument = "--ui-demo"
     /// Opens the settings window at launch.
     static let settingsArgument = "--ui-settings"
+    static let languageArgument = "--ui-language"
 
     /// `--ui-shot <step>`: opens the screenshot overlay and stops at the given state.
     static let screenshotArgument = "--ui-shot"
+
+    /// `--ui-dump <folder> [--ui-dump-after <seconds>]`: some seconds after launch, writes a picture
+    /// of each of MoShot's windows and of the main display into the folder. For checking the UI
+    /// when the screen itself cannot be looked at.
+    static let dumpArgument = "--ui-dump"
+
+    static func dumpWindowsIfAsked() {
+        let arguments = CommandLine.arguments
+        guard let index = arguments.firstIndex(of: dumpArgument), arguments.count > index + 1 else { return }
+        let directory = URL(fileURLWithPath: arguments[index + 1], isDirectory: true)
+        var delay = 4.0
+        if let after = arguments.firstIndex(of: "--ui-dump-after"), arguments.count > after + 1 {
+            delay = Double(arguments[after + 1]) ?? delay
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(delay))
+            await dumpWindows(to: directory)
+        }
+    }
+
+    static func dumpWindows(to directory: URL) async {
+        func log(_ message: String) {
+            FileHandle.standardOutput.write(Data(("[ui-dump] " + message + "\n").utf8))
+        }
+        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true) else {
+            log("no shareable content")
+            return
+        }
+        try? FileLocations.ensureDirectory(directory)
+        func write(_ filter: SCContentFilter, name: String) async {
+            let configuration = SCStreamConfiguration()
+            let scale = CGFloat(filter.pointPixelScale)
+            configuration.width = max(Int(filter.contentRect.width * scale), 1)
+            configuration.height = max(Int(filter.contentRect.height * scale), 1)
+            configuration.showsCursor = false
+            do {
+                let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+                let url = directory.appendingPathComponent(name).appendingPathExtension("png")
+                try ImageWriter.write(RenderedScreenshot(image: image, scale: scale), format: .png, to: url)
+                log("\(name): \(image.width)x\(image.height) at \(Int(filter.contentRect.minX)),\(Int(filter.contentRect.minY))")
+            } catch {
+                log("\(name) failed: \(error.localizedDescription)")
+            }
+        }
+        let ownProcess = ProcessInfo.processInfo.processIdentifier
+        let windows = content.windows.filter { $0.owningApplication?.processID == ownProcess }
+        for (index, window) in windows.enumerated() {
+            await write(SCContentFilter(desktopIndependentWindow: window), name: "window-\(index)-layer\(window.windowLayer)")
+        }
+        if let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? content.displays.first {
+            await write(SCContentFilter(display: display, excludingWindows: []), name: "display")
+        }
+        log("done")
+    }
+
+    /// `--ui-region x,y,width,height`: the region the walkthrough selects, in points from the
+    /// top-left corner of the main screen.
+    static var debugRegion: CGRect? {
+        guard let index = CommandLine.arguments.firstIndex(of: "--ui-region"), CommandLine.arguments.count > index + 1 else {
+            return nil
+        }
+        let parts = CommandLine.arguments[index + 1].split(separator: ",").compactMap { Double($0) }
+        return parts.count == 4 ? CGRect(x: parts[0], y: parts[1], width: parts[2], height: parts[3]) : nil
+    }
 
     static var screenshotStep: String? {
         guard let index = CommandLine.arguments.firstIndex(of: screenshotArgument),
@@ -147,18 +542,40 @@ enum UIDemo {
 
     /// Steps: `hover` (just the overlay), `select` (a region with the toolbar), `annotate`
     /// (one of everything drawn), `pin` (a pinned picture), `pinrec` (a pinned picture moved
-    /// aside, then the recording walkthrough over it).
+    /// aside, then the recording walkthrough over it), `ocr` (the overlay for recognising text),
+    /// `ocrpanel` (the text of a region in the result panel), `ocrtool` (the same, started from
+    /// the screenshot toolbar), `scrollidle` (a scrolling screenshot that waits for the first scroll),
+    /// `scroll` (one of a test window that scrolls by itself, left running), `scrollsave` (the
+    /// same, saved at the end). With `--ui-isolated` the scrolling steps watch the test window
+    /// alone instead of the display.
     static func runScreenshot(
         _ step: String, with screenshots: ScreenshotCoordinator, pins: PinManager, record: @escaping () -> Void
     ) {
         Task {
             try? await Task.sleep(for: .milliseconds(600))
+            let region = debugRegion ?? CGRect(x: 220, y: 160, width: 720, height: 420)
+            if step == "ocr" || step == "ocrpanel" {
+                screenshots.recognizeText()
+                try? await Task.sleep(for: .milliseconds(1200))
+                guard step == "ocrpanel", let overlay = screenshots.debugOverlay else { return }
+                overlay.debugSetSelection(region)
+                overlay.finish(.recognizeText)
+                return
+            }
+            if step.hasPrefix("scroll") {
+                await runScrollCapture(scrolls: step != "scrollidle", saves: step == "scrollsave", with: screenshots)
+                return
+            }
             screenshots.trigger()
             try? await Task.sleep(for: .milliseconds(1200))
             guard let overlay = screenshots.debugOverlay, step != "hover" else { return }
-            let region = CGRect(x: 220, y: 160, width: 720, height: 420)
             overlay.debugSetSelection(region)
             guard step != "select" else { return }
+            if step == "ocrtool" {
+                try? await Task.sleep(for: .milliseconds(800))
+                overlay.perform(.recognizeSelection, at: nil, screen: 0)
+                return
+            }
 
             var items: [Annotation] = []
             var style = AnnotationStyle()
@@ -208,6 +625,41 @@ enum UIDemo {
             pin.move(imageOriginTo: CGPoint(x: pin.imageFrame.minX + 90, y: pin.imageFrame.minY - 70), snapping: false)
             record()
         }
+    }
+
+    private static var scrollTestWindow: ScrollTestWindow?
+
+    private static func runScrollCapture(scrolls: Bool, saves: Bool, with screenshots: ScreenshotCoordinator) async {
+        let test = ScrollTestWindow()
+        scrollTestWindow = test
+        test.show()
+        try? await Task.sleep(for: .milliseconds(600))
+        let isolated = CommandLine.arguments.contains("--ui-isolated")
+        screenshots.debugAdjustScrollRequest = { request in
+            if isolated {
+                request.isolatedWindow = test.windowID
+                request.sourceRect = test.rectInWindow
+            } else {
+                request.keptWindows = [test.windowID]
+            }
+        }
+        screenshots.trigger()
+        try? await Task.sleep(for: .milliseconds(1200))
+        guard let overlay = screenshots.debugOverlay else { return }
+        overlay.debugSetSelection(test.rectOnScreen)
+        try? await Task.sleep(for: .milliseconds(500))
+        overlay.perform(.scrollCapture, at: nil, screen: 0)
+        try? await Task.sleep(for: .milliseconds(1000))
+        guard scrolls else { return }
+        var offset: CGFloat = 0
+        while offset < 1500 {
+            offset += 11
+            test.scroll(to: offset)
+            try? await Task.sleep(for: .milliseconds(16))
+        }
+        guard saves else { return }
+        try? await Task.sleep(for: .milliseconds(800))
+        screenshots.finishScrollCapture(.save)
     }
 
     static func run(with coordinator: RecordingCoordinator) {

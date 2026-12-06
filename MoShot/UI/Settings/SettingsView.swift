@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import Carbon.HIToolbox
 import SwiftUI
 
@@ -39,6 +40,8 @@ struct SettingsView: View {
                 .tabItem { Label(L10n.tabAbout, systemImage: "info.circle") }
                 .tag(4)
         }
+        // A new language redraws every pane, also those that depend on no setting.
+        .id(settings.languageOverride)
         .frame(width: 560, height: 460)
     }
 }
@@ -104,7 +107,7 @@ private struct GeneralPane: View {
                     Text(verbatim: "简体中文").tag("zh-Hans")
                 }
             } footer: {
-                Text(L10n.restartNote)
+                Text(L10n.languageNote)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -227,6 +230,14 @@ private struct ScreenshotPane: View {
                     Text(L10n.enterCopiesAndSaves).tag(true)
                 }
                 Toggle(L10n.showCardAfterSave, isOn: $settings.showCardAfterSave)
+            }
+            Section {
+                Picker(L10n.textLanguage, selection: $settings.textLanguage) {
+                    ForEach(TextLanguage.allCases) { language in
+                        Text(L10n.name(for: language)).tag(language)
+                    }
+                }
+                Toggle(L10n.copyRecognizedText, isOn: $settings.copyRecognizedText)
             }
             Section {
                 Toggle(L10n.pinShadow, isOn: Binding(
@@ -415,7 +426,7 @@ private struct ShortcutsPane: View {
 
 private struct AboutPane: View {
     @State private var screenRecording = PermissionManager.hasScreenRecordingAccess
-    @State private var microphone = PermissionManager.microphoneStatus == .authorized
+    @State private var microphone = PermissionManager.microphoneStatus
 
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–"
@@ -436,22 +447,47 @@ private struct AboutPane: View {
                 }
             }
             Section(L10n.permissions) {
-                permissionRow(L10n.screenRecordingPermission, granted: screenRecording) {
+                permissionRow(L10n.screenRecordingPermission, granted: screenRecording, action: L10n.openSystemSettings) {
+                    if !PermissionManager.hasScreenRecordingAccess {
+                        // An app is only listed in System Settings once it has asked.
+                        PermissionManager.requestScreenRecordingAccess()
+                    }
                     PermissionManager.openScreenRecordingSettings()
                 }
-                permissionRow(L10n.microphonePermission, granted: microphone) {
-                    PermissionManager.openMicrophoneSettings()
-                }
+                // System Settings does not list MoShot under Microphone until it has asked, so
+                // the first step is the system's own prompt.
+                permissionRow(
+                    L10n.microphonePermission, granted: microphone == .authorized,
+                    action: microphone == .notDetermined ? L10n.requestAccess : L10n.openSystemSettings,
+                    open: microphoneAction
+                )
             }
         }
         .formStyle(.grouped)
-        .onAppear {
-            screenRecording = PermissionManager.hasScreenRecordingAccess
-            microphone = PermissionManager.microphoneStatus == .authorized
+        .onAppear(perform: refresh)
+        // Back from System Settings: show what was decided there.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refresh()
         }
     }
 
-    private func permissionRow(_ title: String, granted: Bool, open: @escaping () -> Void) -> some View {
+    private func refresh() {
+        screenRecording = PermissionManager.hasScreenRecordingAccess
+        microphone = PermissionManager.microphoneStatus
+    }
+
+    private func microphoneAction() {
+        guard PermissionManager.microphoneStatus == .notDetermined else {
+            PermissionManager.openMicrophoneSettings()
+            return
+        }
+        Task {
+            _ = await PermissionManager.requestMicrophoneAccess()
+            refresh()
+        }
+    }
+
+    private func permissionRow(_ title: String, granted: Bool, action: String, open: @escaping () -> Void) -> some View {
         LabeledContent(title) {
             HStack {
                 Label(
@@ -459,7 +495,7 @@ private struct AboutPane: View {
                     systemImage: granted ? "checkmark.circle.fill" : "exclamationmark.circle"
                 )
                 .foregroundStyle(granted ? Color.green : Color.orange)
-                Button(L10n.openSystemSettings, action: open)
+                Button(action, action: open)
             }
         }
     }

@@ -26,6 +26,14 @@ https://github.com/user-attachments/assets/c8626d36-2fd9-40f0-9f4c-ef578ea73195
 - 贴图会出现在 MoShot 自己的录屏里
 - 全部快捷键都可以在「设置 → 快捷键」里修改
 
+长截图和文字识别（已在主干，尚未发布）：
+
+- 长截图：框选后点工具栏的「长截图」或按 `S`，画面恢复成实时的，在框内向下滚动，MoShot 边滚边拼；框旁的预览条显示已拼好的末端，滚得太快会提示往回滚一点
+- 回车或再按一次 `⌃⌘S` 结束（复制，或按设置同时保存），也可以点框下方的「保存」「复制」，`Esc` 取消；固定在顶部和底部的栏只保留一份，最长 30000 像素
+- 文字识别：`⌃⌘O` 框选一块区域（或单击选窗口），只识别其中的文字，不保存图片；截图工具栏里按 `X` 也能识别当前选区
+- 识别结果出现在选区旁的面板里，可以修改、合并换行，回车复制；也可以在设置里改成识别后直接复制
+- 识别用系统自带的文字识别，支持简体中文、繁体中文、日文、韩文和英文，不联网
+
 ## 安装
 
 ```sh
@@ -78,7 +86,7 @@ scripts/build-app.sh
 xcodebuild -project MoShot.xcodeproj -scheme MoShot -derivedDataPath build test
 ```
 
-单元测试覆盖会话状态机、尺寸与布局计算、GIF 编码器（用系统解码器逐像素核对）、导出管线，以及截图部分的标注模型与撤销、出图、快捷键表、窗口识别、贴图吸附。
+单元测试覆盖会话状态机、尺寸与布局计算、GIF 编码器（用系统解码器逐像素核对）、导出管线，以及截图部分的标注模型与撤销、出图、快捷键表、窗口识别、贴图吸附、长截图的拼接（用合成的长页面逐行核对）和识别结果的排版。
 
 调试版另有几个不经过界面的检查入口，需要从一个已有屏幕录制权限的终端里直接运行二进制：
 
@@ -86,11 +94,18 @@ xcodebuild -project MoShot.xcodeproj -scheme MoShot -derivedDataPath build test
 APP=build/Build/Products/Debug/MoShot.app/Contents/MacOS/MoShot
 $APP --self-test            # 录 3 秒屏幕，导出 GIF 和 MP4，打印结果
 $APP --self-test --audio    # 同上，并录系统声音
+$APP --self-test --ocr      # 画一张中英混排的图，识别后和原文比对
+$APP --self-test --scroll   # 打开一个自动滚动的长页面，拼成长截图后和整页逐行比对；加 --window 只采集这个窗口
 $APP --ui-demo              # 自动走一遍 框选 → 倒计时 → 录制 → 结果卡片
 $APP --ui-trace             # 正常运行，并把界面事件打印到标准输出
-$APP --ui-shot annotate     # 打开截图遮罩并停在某一步：hover、select、annotate、pin、pinrec
+$APP --ui-shot annotate     # 打开截图遮罩并停在某一步：hover、select、annotate、pin、pinrec、
+                            # ocr、ocrpanel、ocrtool、scrollidle、scroll、scrollsave
 $APP --ui-settings 5        # 直接打开设置的某一页
 ```
+
+`--ui-settings` 后面加 `--ui-language en`（或 `zh-Hans`、`system`）会在窗口打开后切换界面语言，用来确认界面当场跟着变；它改的是真实的设置，测完要切回去。
+
+`--ui-shot` 和 `--ui-settings` 可以再加几个参数：`--ui-region x,y,宽,高` 指定选区；`--ui-dump <目录> --ui-dump-after <秒>` 把 MoShot 自己的每个窗口各存成一张图（屏幕锁定时也能用）；`--ui-isolated` 让长截图的几步只采集测试窗口。
 
 ## 代码结构
 
@@ -98,15 +113,15 @@ $APP --ui-settings 5        # 直接打开设置的某一页
 | --- | --- |
 | `MoShot/App` | 入口、应用代理、自检 |
 | `MoShot/Core` | 数据模型、设置、会话状态机、总协调器、文案 |
-| `MoShot/Capture` | ScreenCaptureKit 采集与母带写入 |
-| `MoShot/Screenshot` | 抓取静帧、识别鼠标下的窗口、放大镜取样 |
+| `MoShot/Capture` | ScreenCaptureKit 采集与母带写入、长截图的逐帧采集 |
+| `MoShot/Screenshot` | 抓取静帧、识别鼠标下的窗口、放大镜取样、长截图拼接、文字识别 |
 | `MoShot/Annotation` | 标注模型与撤销、渲染器、图片导出 |
 | `MoShot/Export` | GIF 编码器（量化、LZW、帧差分）、视频转码、导出管线 |
 | `MoShot/Share` | 剪贴板、保存、文件位置 |
 | `MoShot/System` | 全局快捷键、权限、开机启动 |
-| `MoShot/UI` | 选区遮罩、录制控制条、结果卡片、截图遮罩与标注工具栏、贴图、设置、菜单栏 |
+| `MoShot/UI` | 选区遮罩、录制控制条、结果卡片、截图遮罩与标注工具栏、长截图的框和预览条、识别结果面板、贴图、设置、菜单栏 |
 | `MoShotTests` | 单元测试 |
-| `promo` | 介绍视频的源码：动画、配乐和渲染脚本，`promo/build.sh` 生成成片 |
+| `promo` | 介绍视频的源码：动画、配乐和渲染脚本。`promo/build.sh` 生成录屏介绍，`promo/build.sh shot` 生成截图介绍，`promo/build.sh full` 生成两者合一的完整介绍；`node promo/slides.mjs` 生成一组 3:4 的介绍图 |
 
 录制的界面之间不直接通信，都只向 `RecordingCoordinator` 发指令；它按 `SessionStateMachine` 的状态转移表执行。截图由平级的 `ScreenshotCoordinator` 负责，两者同一时刻只有一个在工作。
 
@@ -116,4 +131,4 @@ $APP --ui-settings 5        # 直接打开设置的某一页
 
 ## 状态
 
-当前是 0.2.0：0.1.0 的录屏之外，新增了截图、标注和贴图。录屏的暂停与继续、裁剪与调速、历史记录、点击高亮，以及截图的界面元素识别、文字识别等在后续版本。
+当前发布的是 0.2.0：0.1.0 的录屏之外，新增了截图、标注和贴图。长截图和文字识别已经在主干里，随下一个版本发布。录屏的暂停与继续、裁剪与调速、历史记录、点击高亮，以及截图的界面元素识别等在后续版本。

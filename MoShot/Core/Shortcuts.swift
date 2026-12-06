@@ -13,11 +13,11 @@ enum ShortcutGroup: String, CaseIterable, Sendable {
 
 /// Every action whose key the user can change in Settings → Shortcuts.
 enum ShortcutAction: String, CaseIterable, Sendable, Identifiable {
-    case record, screenshot, pinClipboard, togglePins
+    case record, screenshot, recognizeText, pinClipboard, togglePins
 
     case toolPointer, toolRectangle, toolEllipse, toolArrow, toolLine, toolPen, toolHighlighter
     case toolMosaic, toolText, toolNumber, toolEraser
-    case undo, redo, copy, save, saveAs, pin, copyColor
+    case undo, redo, copy, save, saveAs, pin, scrollCapture, recognizeSelection, copyColor
 
     case pinCopy, pinSave, pinClose, pinResetZoom
 
@@ -25,7 +25,7 @@ enum ShortcutAction: String, CaseIterable, Sendable, Identifiable {
 
     var group: ShortcutGroup {
         switch self {
-        case .record, .screenshot, .pinClipboard, .togglePins: .global
+        case .record, .screenshot, .recognizeText, .pinClipboard, .togglePins: .global
         case .pinCopy, .pinSave, .pinClose, .pinResetZoom: .pin
         default: .screenshot
         }
@@ -36,6 +36,7 @@ enum ShortcutAction: String, CaseIterable, Sendable, Identifiable {
         return switch self {
         case .record: .defaultRecord
         case .screenshot: Self.key(kVK_ANSI_S, command | control)
+        case .recognizeText: Self.key(kVK_ANSI_O, command | control)
         case .pinClipboard: Self.key(kVK_ANSI_V, command | control)
         case .togglePins: nil
         case .toolPointer: Self.key(kVK_ANSI_V)
@@ -55,6 +56,8 @@ enum ShortcutAction: String, CaseIterable, Sendable, Identifiable {
         case .save: Self.key(kVK_ANSI_S, command)
         case .saveAs: Self.key(kVK_ANSI_S, command | shift)
         case .pin: Self.key(kVK_ANSI_P, command)
+        case .scrollCapture: Self.key(kVK_ANSI_S)
+        case .recognizeSelection: Self.key(kVK_ANSI_X)
         case .copyColor: Self.key(kVK_ANSI_C)
         case .pinCopy: Self.key(kVK_ANSI_C, command)
         case .pinSave: Self.key(kVK_ANSI_S, command)

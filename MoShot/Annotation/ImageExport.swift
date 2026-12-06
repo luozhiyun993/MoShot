@@ -78,6 +78,20 @@ enum ImageWriter {
         return CGImageDestinationFinalize(destination) ? data as Data : nil
     }
 
+    /// The same picture at another pixel density, for saving a Retina capture at one pixel a point.
+    static func resampled(_ shot: RenderedScreenshot, toScale scale: CGFloat) -> RenderedScreenshot? {
+        let size = shot.pointSize
+        let width = max(Int((size.width * scale).rounded()), 1), height = max(Int((size.height * scale).rounded()), 1)
+        guard let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(shot.image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage().map { RenderedScreenshot(image: $0, scale: scale) }
+    }
+
     /// Writes the image into `directory`, never replacing an existing file.
     static func save(_ shot: RenderedScreenshot, format: ScreenshotFormat, directory: URL, baseName: String) throws -> URL {
         try FileLocations.ensureDirectory(directory)

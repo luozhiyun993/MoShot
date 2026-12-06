@@ -174,7 +174,9 @@ final class ScreenshotCanvasView: NSView {
     }
 
     private func updateCursor(at point: CGPoint) {
-        guard let controller, let selection = controller.selection(forScreen: screenIndex) else {
+        guard let controller, controller.mode == .screenshot,
+              let selection = controller.selection(forScreen: screenIndex)
+        else {
             NSCursor.crosshair.set()
             return
         }
@@ -209,7 +211,9 @@ final class ScreenshotCanvasView: NSView {
             if let selected = controller.document.item(controller.selectedID) {
                 drawSelectionChrome(for: selected, in: context)
             }
-            drawHandles(OverlayLayout.handlePoints(for: selection).map(\.point), in: context, square: true)
+            if controller.mode == .screenshot {
+                drawHandles(OverlayLayout.handlePoints(for: selection).map(\.point), in: context, square: true)
+            }
             drawSizeLabel("\(Int(selection.width.rounded())) × \(Int(selection.height.rounded()))", for: selection)
         } else if !controller.hasSelection, let target = controller.hoverTarget(forScreen: screenIndex) {
             drawBorder(target.rect, in: context, width: 2)
@@ -219,7 +223,7 @@ final class ScreenshotCanvasView: NSView {
 
         guard let mousePoint else { return }
         if !controller.hasSelection {
-            drawTopBadge(controller.flashMessage ?? L10n.screenshotHint)
+            drawTopBadge(controller.flashMessage ?? controller.hint)
         } else if let message = controller.flashMessage {
             drawTopBadge(message)
         }
@@ -230,7 +234,7 @@ final class ScreenshotCanvasView: NSView {
 
     /// The magnifier helps while the edges of the selection are still moving.
     private var showsMagnifier: Bool {
-        guard let controller, controller.settings.showMagnifier else { return false }
+        guard let controller, controller.mode == .screenshot, controller.settings.showMagnifier else { return false }
         if !controller.hasSelection { return true }
         switch drag {
         case .creating, .resizingSelection: return true
@@ -404,6 +408,17 @@ final class ScreenshotCanvasView: NSView {
         }
         window?.makeFirstResponder(self)
 
+        if controller.mode == .text {
+            // Every press starts a new region; there is nothing to move or mark up.
+            guard !controller.isBusy else { return }
+            if controller.hasSelection, let active = controller.activeScreen {
+                controller.setSelection(nil, screen: active)
+            }
+            drag = .pending(start: point)
+            return
+        }
+        guard !controller.isBusy else { return }
+
         guard let selection = controller.selection(forScreen: screenIndex) else {
             if controller.hasSelection {
                 // The selection lives on another screen; a click here starts over only when
@@ -554,11 +569,13 @@ final class ScreenshotCanvasView: NSView {
         case .pending:
             // A plain click takes whatever is highlighted under the pointer.
             controller.adoptHover(screen: screenIndex)
+            recognizeIfTextMode()
         case .creating:
             if let selection = controller.selection(forScreen: screenIndex),
                selection.width < ScreenshotOverlayController.minimumSelection || selection.height < ScreenshotOverlayController.minimumSelection {
                 controller.setSelection(nil, screen: screenIndex)
             }
+            recognizeIfTextMode()
         case .drawing(let id, _):
             if let annotation = controller.document.item(id), annotation.isDegenerate {
                 controller.document.rollback()
@@ -573,12 +590,22 @@ final class ScreenshotCanvasView: NSView {
         }
     }
 
+    /// When recognising text, letting go of the mouse is the whole command.
+    private func recognizeIfTextMode() {
+        guard let controller, controller.mode == .text, controller.hasSelection else { return }
+        controller.finish(.recognizeText)
+    }
+
     override func rightMouseDown(with event: NSEvent) {
         if isEditingText {
             finishEditing()
             return
         }
-        controller?.stepBack()
+        if controller?.isBusy == true {
+            controller?.cancel()
+        } else {
+            controller?.stepBack()
+        }
     }
 
     override func scrollWheel(with event: NSEvent) {
@@ -682,6 +709,25 @@ final class ScreenshotCanvasView: NSView {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let plain = flags.intersection([.command, .control, .option]).isEmpty
         let step: CGFloat = flags.contains(.shift) ? 10 : 1
+
+        if controller.isBusy || controller.mode == .text {
+            // Recognising text has four keys: leave, take what is highlighted, the whole screen, the next level.
+            guard plain else { return }
+            switch Int(event.keyCode) {
+            case kVK_Escape:
+                controller.cancel()
+            case kVK_Return, kVK_ANSI_KeypadEnter:
+                controller.finish(.recognizeText)
+            case kVK_Space where !controller.isBusy:
+                controller.selectFullScreen(screen: controller.screenIndex(containingMouse: NSEvent.mouseLocation) ?? screenIndex)
+                controller.finish(.recognizeText)
+            case kVK_Tab where !controller.hasSelection:
+                controller.changeHoverLevel(by: flags.contains(.shift) ? -1 : 1, screen: screenIndex)
+            default:
+                break
+            }
+            return
+        }
 
         if plain {
             switch Int(event.keyCode) {

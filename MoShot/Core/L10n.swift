@@ -1,189 +1,238 @@
 import Foundation
+import os
 
 /// Every user-facing string in one place. The English text is the key; translations live in
 /// `Resources/Localizable.xcstrings`. Adding a string here means adding it there too.
+///
+/// Strings are looked up each time they are asked for, so a change of language in Settings
+/// shows in whatever is drawn next.
 enum L10n {
+    /// Posted on the main thread after the language was changed in Settings.
+    static let languageChanged = Notification.Name("io.github.luozhiyun993.moshot.language-changed")
+
+    /// Where strings come from: the app's own choice at launch, a single language after a change.
+    private static let source = OSAllocatedUnfairLock<Bundle>(uncheckedState: .main)
+
+    /// Switches every string to another language without a restart.
+    /// - Parameters:
+    ///   - code: "en", "zh-Hans", or "" to follow the system.
+    ///   - systemLanguages: the user's languages in order of preference, for following the system.
+    @MainActor
+    static func setLanguage(_ code: String, systemLanguages: [String]) {
+        let available = Bundle.main.localizations.filter { $0 != "Base" }
+        let name = code.isEmpty
+            ? Bundle.preferredLocalizations(from: available, forPreferences: systemLanguages).first
+            : code
+        let bundle = name
+            .flatMap { Bundle.main.path(forResource: $0, ofType: "lproj") }
+            .flatMap { Bundle(path: $0) } ?? .main
+        source.withLockUnchecked { $0 = bundle }
+        NotificationCenter.default.post(name: languageChanged, object: nil)
+    }
+
     // Menu
-    static let recordRegion = tr("Record Region")
-    static let recordFullScreen = tr("Record Full Screen")
-    static let stopRecording = tr("Stop Recording")
-    static let settingsMenu = tr("Settings…")
-    static let quit = tr("Quit MoShot")
+    static var recordRegion: String { tr("Record Region") }
+    static var recordFullScreen: String { tr("Record Full Screen") }
+    static var stopRecording: String { tr("Stop Recording") }
+    static var settingsMenu: String { tr("Settings…") }
+    static var quit: String { tr("Quit MoShot") }
 
     // Selection
-    static let selectionHint = tr("Drag to select · Click a window · Space for full screen")
-    static let selectionKeys = tr("Return to start · Esc to cancel · Space for full screen · G / V to switch format")
-    static let video = tr("Video")
-    static let cursor = tr("Cursor")
-    static let countdown = tr("Countdown")
-    static let off = tr("Off")
-    static let systemAudio = tr("System Audio")
-    static let microphone = tr("Microphone")
-    static let startRecording = tr("Start Recording")
-    static let cancel = tr("Cancel")
-    static let selectionTooSmall = tr("Selection is too small")
-    static let microphoneDenied = tr("Microphone access is off. Turn it on in System Settings.")
+    static var selectionHint: String { tr("Drag to select · Click a window · Space for full screen") }
+    static var selectionKeys: String { tr("Return to start · Esc to cancel · Space for full screen · G / V to switch format") }
+    static var video: String { tr("Video") }
+    static var cursor: String { tr("Cursor") }
+    static var countdown: String { tr("Countdown") }
+    static var off: String { tr("Off") }
+    static var systemAudio: String { tr("System Audio") }
+    static var microphone: String { tr("Microphone") }
+    static var startRecording: String { tr("Start Recording") }
+    static var cancel: String { tr("Cancel") }
+    static var selectionTooSmall: String { tr("Selection is too small") }
+    static var microphoneDenied: String { tr("Microphone access is off. Turn it on in System Settings.") }
 
     // Recording HUD
-    static let stop = tr("Stop")
-    static let escToCancel = tr("Esc to cancel")
+    static var stop: String { tr("Stop") }
+    static var escToCancel: String { tr("Esc to cancel") }
 
     // Result card
-    static let generatingGIF = tr("Generating GIF…")
-    static let generatingVideo = tr("Generating video…")
-    static let readyToShare = tr("Ready — copy it or drag it away")
-    static let copied = tr("Copied — press ⌘V to paste")
-    static let overBudget = tr("Large file — consider MP4")
-    static let exportFailed = tr("Export failed")
-    static let copy = tr("Copy")
-    static let saveAs = tr("Save As…")
-    static let showInFinder = tr("Show in Finder")
-    static let close = tr("Close")
-    static let dragHint = tr("Drag the preview into a chat")
+    static var generatingGIF: String { tr("Generating GIF…") }
+    static var generatingVideo: String { tr("Generating video…") }
+    static var readyToShare: String { tr("Ready — copy it or drag it away") }
+    static var copied: String { tr("Copied — press ⌘V to paste") }
+    static var overBudget: String { tr("Large file — consider MP4") }
+    static var exportFailed: String { tr("Export failed") }
+    static var copy: String { tr("Copy") }
+    static var saveAs: String { tr("Save As…") }
+    static var showInFinder: String { tr("Show in Finder") }
+    static var close: String { tr("Close") }
+    static var dragHint: String { tr("Drag the preview into a chat") }
 
     // Settings
-    static let settingsTitle = tr("MoShot Settings")
-    static let tabGeneral = tr("General")
-    static let tabRecording = tr("Recording")
-    static let tabOutput = tr("Output")
-    static let tabShortcuts = tr("Shortcuts")
-    static let tabAbout = tr("About")
-    static let launchAtLogin = tr("Launch at login")
-    static let choose = tr("Choose…")
-    static let keepMasters = tr("Keep original recordings for")
-    static let cardDismiss = tr("Hide the result card")
-    static let never = tr("Never")
-    static let language = tr("Language")
-    static let followSystem = tr("System")
-    static let restartNote = tr("Takes effect after restarting MoShot.")
-    static let showCursor = tr("Show cursor")
-    static let gifLengthLimit = tr("GIF length limit")
-    static let recordSystemAudio = tr("Record system audio (video only)")
-    static let recordMicrophone = tr("Record microphone (video only)")
-    static let defaultFormat = tr("Default format")
-    static let gifQuality = tr("GIF quality")
-    static let videoQuality = tr("Video quality")
-    static let presetSmall = tr("Small")
-    static let presetStandard = tr("Standard")
-    static let presetHigh = tr("High")
-    static let gifBudget = tr("GIF size budget")
-    static let noLimit = tr("No limit")
-    static let budgetNote = tr("A GIF over the budget is re-encoded one step smaller.")
-    static let autoCopy = tr("Copy to clipboard when finished")
-    static let autoCopyNote = tr("Only a reference to the file is copied, never its contents.")
-    static let autoSave = tr("Save to the folder when finished")
-    static let shortcutRecord = tr("Start / stop recording")
-    static let pressShortcut = tr("Press shortcut…")
-    static let shortcutNeedsModifier = tr("The shortcut must include ⌘ or ⌃.")
-    static let shortcutTaken = tr("That shortcut is in use by another app.")
-    static let screenRecordingPermission = tr("Screen Recording")
-    static let microphonePermission = tr("Microphone")
-    static let granted = tr("Allowed")
-    static let notGranted = tr("Not allowed")
-    static let openSystemSettings = tr("Open System Settings")
-    static let permissions = tr("Permissions")
-    static let aboutTagline = tr("Select a region, record it, drop it into a chat.")
+    static var settingsTitle: String { tr("MoShot Settings") }
+    static var tabGeneral: String { tr("General") }
+    static var tabRecording: String { tr("Recording") }
+    static var tabOutput: String { tr("Output") }
+    static var tabShortcuts: String { tr("Shortcuts") }
+    static var tabAbout: String { tr("About") }
+    static var launchAtLogin: String { tr("Launch at login") }
+    static var choose: String { tr("Choose…") }
+    static var keepMasters: String { tr("Keep original recordings for") }
+    static var cardDismiss: String { tr("Hide the result card") }
+    static var never: String { tr("Never") }
+    static var language: String { tr("Language") }
+    static var followSystem: String { tr("System") }
+    static var languageNote: String { tr("System dialogs such as the save panel switch after MoShot restarts.") }
+    static var showCursor: String { tr("Show cursor") }
+    static var gifLengthLimit: String { tr("GIF length limit") }
+    static var recordSystemAudio: String { tr("Record system audio (video only)") }
+    static var recordMicrophone: String { tr("Record microphone (video only)") }
+    static var defaultFormat: String { tr("Default format") }
+    static var gifQuality: String { tr("GIF quality") }
+    static var videoQuality: String { tr("Video quality") }
+    static var presetSmall: String { tr("Small") }
+    static var presetStandard: String { tr("Standard") }
+    static var presetHigh: String { tr("High") }
+    static var gifBudget: String { tr("GIF size budget") }
+    static var noLimit: String { tr("No limit") }
+    static var budgetNote: String { tr("A GIF over the budget is re-encoded one step smaller.") }
+    static var autoCopy: String { tr("Copy to clipboard when finished") }
+    static var autoCopyNote: String { tr("Only a reference to the file is copied, never its contents.") }
+    static var autoSave: String { tr("Save to the folder when finished") }
+    static var shortcutRecord: String { tr("Start / stop recording") }
+    static var pressShortcut: String { tr("Press shortcut…") }
+    static var shortcutNeedsModifier: String { tr("The shortcut must include ⌘ or ⌃.") }
+    static var shortcutTaken: String { tr("That shortcut is in use by another app.") }
+    static var screenRecordingPermission: String { tr("Screen Recording") }
+    static var microphonePermission: String { tr("Microphone") }
+    static var granted: String { tr("Allowed") }
+    static var notGranted: String { tr("Not allowed") }
+    static var openSystemSettings: String { tr("Open System Settings") }
+    static var requestAccess: String { tr("Request Access") }
+    static var permissions: String { tr("Permissions") }
+    static var aboutTagline: String { tr("Select a region, record it, drop it into a chat.") }
 
     // Permission guide
-    static let permissionTitle = tr("MoShot needs Screen Recording permission")
-    static let permissionBody = tr("MoShot records only the region you select, and everything stays on this Mac.")
-    static let permissionSteps = tr("1. Open System Settings → Privacy & Security → Screen & System Audio Recording\n2. Turn on MoShot\n3. Restart MoShot")
-    static let restartMoShot = tr("Restart MoShot")
-    static let later = tr("Later")
+    static var permissionTitle: String { tr("MoShot needs Screen Recording permission") }
+    static var permissionBody: String { tr("MoShot records only the region you select, and everything stays on this Mac.") }
+    static var permissionSteps: String { tr("1. Open System Settings → Privacy & Security → Screen & System Audio Recording\n2. Turn on MoShot\n3. Restart MoShot") }
+    static var restartMoShot: String { tr("Restart MoShot") }
+    static var later: String { tr("Later") }
 
     // Alerts
-    static let recordingFailed = tr("Recording failed")
-    static let lowDiskTitle = tr("Not enough disk space")
-    static let lowDiskBody = tr("MoShot needs at least 500 MB of free space to record.")
-    static let ok = tr("OK")
+    static var recordingFailed: String { tr("Recording failed") }
+    static var lowDiskTitle: String { tr("Not enough disk space") }
+    static var lowDiskBody: String { tr("MoShot needs at least 500 MB of free space to record.") }
+    static var ok: String { tr("OK") }
 
     // Menu (screenshots and pins)
-    static let takeScreenshot = tr("Take Screenshot")
-    static let pinsMenu = tr("Pins")
-    static let pinClipboard = tr("Pin Clipboard Image")
-    static let hideAllPins = tr("Hide All Pins")
-    static let showAllPins = tr("Show All Pins")
-    static let restoreClosedPin = tr("Restore Last Closed Pin")
-    static let closeAllPins = tr("Close All Pins")
-    static let openRecordingsFolder = tr("Open Recordings Folder")
-    static let openScreenshotsFolder = tr("Open Screenshots Folder")
+    static var takeScreenshot: String { tr("Take Screenshot") }
+    static var pinsMenu: String { tr("Pins") }
+    static var pinClipboard: String { tr("Pin Clipboard Image") }
+    static var hideAllPins: String { tr("Hide All Pins") }
+    static var showAllPins: String { tr("Show All Pins") }
+    static var restoreClosedPin: String { tr("Restore Last Closed Pin") }
+    static var closeAllPins: String { tr("Close All Pins") }
+    static var openRecordingsFolder: String { tr("Open Recordings Folder") }
+    static var openScreenshotsFolder: String { tr("Open Screenshots Folder") }
 
     // Screenshot overlay
-    static let screenshotHint = tr("Click to take the highlighted area · Drag to select · Scroll to change level · Return to copy")
-    static let targetScreen = tr("Screen")
-    static let pinnedImage = tr("Pinned image")
-    static let toolShape = tr("Shape")
-    static let toolArrow = tr("Arrow")
-    static let toolPen = tr("Pen")
-    static let toolHighlighter = tr("Highlighter")
-    static let toolMosaic = tr("Mosaic")
-    static let toolText = tr("Text")
-    static let toolNumber = tr("Number")
-    static let toolEraser = tr("Eraser")
-    static let toolPointer = tr("Move and resize")
-    static let undo = tr("Undo")
-    static let redo = tr("Redo")
-    static let pinToScreen = tr("Pin to Screen")
-    static let save = tr("Save")
-    static let color = tr("Color")
-    static let lineWidth = tr("Line width")
-    static let rectangle = tr("Rectangle")
-    static let ellipse = tr("Ellipse")
-    static let line = tr("Line")
-    static let outline = tr("Outline")
-    static let filled = tr("Filled")
-    static let mosaicBrush = tr("Brush over")
-    static let mosaicArea = tr("Cover an area")
-    static let pixelate = tr("Pixelate")
-    static let blur = tr("Blur")
-    static let strength = tr("Strength")
-    static let textSize = tr("Size")
-    static let textBackground = tr("Text background")
-    static let copyColor = tr("Copy the color under the pointer")
+    static var screenshotHint: String { tr("Click to take the highlighted area · Drag to select · Scroll to change level · Return to copy") }
+    static var targetScreen: String { tr("Screen") }
+    static var pinnedImage: String { tr("Pinned image") }
+    static var toolShape: String { tr("Shape") }
+    static var toolArrow: String { tr("Arrow") }
+    static var toolPen: String { tr("Pen") }
+    static var toolHighlighter: String { tr("Highlighter") }
+    static var toolMosaic: String { tr("Mosaic") }
+    static var toolText: String { tr("Text") }
+    static var toolNumber: String { tr("Number") }
+    static var toolEraser: String { tr("Eraser") }
+    static var toolPointer: String { tr("Move and resize") }
+    static var undo: String { tr("Undo") }
+    static var redo: String { tr("Redo") }
+    static var pinToScreen: String { tr("Pin to Screen") }
+    static var save: String { tr("Save") }
+    static var color: String { tr("Color") }
+    static var lineWidth: String { tr("Line width") }
+    static var rectangle: String { tr("Rectangle") }
+    static var ellipse: String { tr("Ellipse") }
+    static var line: String { tr("Line") }
+    static var outline: String { tr("Outline") }
+    static var filled: String { tr("Filled") }
+    static var mosaicBrush: String { tr("Brush over") }
+    static var mosaicArea: String { tr("Cover an area") }
+    static var pixelate: String { tr("Pixelate") }
+    static var blur: String { tr("Blur") }
+    static var strength: String { tr("Strength") }
+    static var textSize: String { tr("Size") }
+    static var textBackground: String { tr("Text background") }
+    static var copyColor: String { tr("Copy the color under the pointer") }
 
     // Screenshot results
-    static let copiedToast = tr("Copied")
-    static let copiedAndSaved = tr("Copied and saved")
-    static let screenshotSaved = tr("Screenshot saved")
-    static let screenshotFailed = tr("Screenshot failed")
-    static let copyFailed = tr("Could not copy the image")
-    static let noImageOnClipboard = tr("No image on the clipboard")
+    static var copiedToast: String { tr("Copied") }
+    static var copiedAndSaved: String { tr("Copied and saved") }
+    static var screenshotSaved: String { tr("Screenshot saved") }
+    static var screenshotFailed: String { tr("Screenshot failed") }
+    static var copyFailed: String { tr("Could not copy the image") }
+    static var noImageOnClipboard: String { tr("No image on the clipboard") }
 
     // Pins
-    static let copyImage = tr("Copy Image")
-    static let zoom = tr("Zoom")
-    static let opacity = tr("Opacity")
-    static let showShadow = tr("Show Shadow")
-    static let resetZoom = tr("Reset zoom to 100%")
+    static var copyImage: String { tr("Copy Image") }
+    static var zoom: String { tr("Zoom") }
+    static var opacity: String { tr("Opacity") }
+    static var showShadow: String { tr("Show Shadow") }
+    static var resetZoom: String { tr("Reset zoom to 100%") }
 
     // Settings (screenshots)
-    static let tabScreenshot = tr("Screenshot")
-    static let recordingsLocation = tr("Recordings folder")
-    static let screenshotsLocation = tr("Screenshots folder")
-    static let imageFormat = tr("Image format")
-    static let retinaScale = tr("On Retina displays, save at")
-    static let scaleNative = tr("2x (every pixel)")
-    static let scaleHalf = tr("1x (smaller file)")
-    static let showMagnifier = tr("Show the magnifier while selecting")
-    static let smartDetect = tr("Highlight the window under the pointer")
-    static let enterAction = tr("Return and double-click")
-    static let enterCopies = tr("Copy")
-    static let enterCopiesAndSaves = tr("Copy and save")
-    static let showCardAfterSave = tr("Show the result card after saving")
-    static let pinShadow = tr("Pins have a shadow")
-    static let pinsInRecordings = tr("Pins appear in recordings")
+    static var tabScreenshot: String { tr("Screenshot") }
+    static var recordingsLocation: String { tr("Recordings folder") }
+    static var screenshotsLocation: String { tr("Screenshots folder") }
+    static var imageFormat: String { tr("Image format") }
+    static var retinaScale: String { tr("On Retina displays, save at") }
+    static var scaleNative: String { tr("2x (every pixel)") }
+    static var scaleHalf: String { tr("1x (smaller file)") }
+    static var showMagnifier: String { tr("Show the magnifier while selecting") }
+    static var smartDetect: String { tr("Highlight the window under the pointer") }
+    static var enterAction: String { tr("Return and double-click") }
+    static var enterCopies: String { tr("Copy") }
+    static var enterCopiesAndSaves: String { tr("Copy and save") }
+    static var showCardAfterSave: String { tr("Show the result card after saving") }
+    static var pinShadow: String { tr("Pins have a shadow") }
+    static var pinsInRecordings: String { tr("Pins appear in recordings") }
 
     // Settings (shortcuts)
-    static let shortcutsGlobal = tr("Everywhere")
-    static let shortcutsScreenshot = tr("While taking a screenshot")
-    static let shortcutsPin = tr("On a selected pin")
-    static let togglePins = tr("Show or hide all pins")
-    static let shortcutNone = tr("None")
-    static let restoreDefaults = tr("Restore Defaults")
-    static let replace = tr("Replace")
-    static let shortcutReserved = tr("That key always keeps its own meaning here.")
-    static let shortcutHelp = tr("Click a shortcut and press the new keys. ⌫ removes it, Esc leaves it as it was.")
-    static let shortcutFixedKeys = tr("Esc, Return, Space, Tab, Delete and the arrow keys cannot be changed.")
+    static var shortcutsGlobal: String { tr("Everywhere") }
+    static var shortcutsScreenshot: String { tr("While taking a screenshot") }
+    static var shortcutsPin: String { tr("On a selected pin") }
+    static var togglePins: String { tr("Show or hide all pins") }
+    static var shortcutNone: String { tr("None") }
+    static var restoreDefaults: String { tr("Restore Defaults") }
+    static var replace: String { tr("Replace") }
+    static var shortcutReserved: String { tr("That key always keeps its own meaning here.") }
+    static var shortcutHelp: String { tr("Click a shortcut and press the new keys. ⌫ removes it, Esc leaves it as it was.") }
+    static var shortcutFixedKeys: String { tr("Esc, Return, Space, Tab, Delete and the arrow keys cannot be changed.") }
+
+    // Text recognition
+    static var recognizeText: String { tr("Recognize Text") }
+    static var recognizeSelection: String { tr("Recognize text in the selection") }
+    static var textRecognitionHint: String { tr("Drag over the text to recognize · Click a window · Esc to cancel") }
+    static var noTextFound: String { tr("No text found") }
+    static var textRecognitionFailed: String { tr("Text recognition failed") }
+    static var mergeLines: String { tr("Merge lines") }
+    static var textLanguage: String { tr("Text recognition language") }
+    static var languageSimplifiedChinese: String { tr("Simplified Chinese + English") }
+    static var languageTraditionalChinese: String { tr("Traditional Chinese + English") }
+    static var languageJapanese: String { tr("Japanese + English") }
+    static var languageKorean: String { tr("Korean + English") }
+    static var languageEnglish: String { tr("English only") }
+    static var copyRecognizedText: String { tr("Copy recognized text right away, without the result panel") }
+
+    // Scrolling screenshot
+    static var scrollCapture: String { tr("Scrolling Screenshot") }
+    static var scrollHint: String { tr("Scroll down inside the frame") }
+    static var scrollTooFast: String { tr("Scrolling too fast — scroll back a little") }
+    static var scrollFull: String { tr("Maximum length reached") }
 
     // Formats with arguments
     static func seconds(_ value: Int) -> String {
@@ -214,6 +263,24 @@ enum L10n {
         String(format: tr("Could not save: %@"), value)
     }
 
+    static func textResultTitle(_ count: Int) -> String {
+        String(format: tr("Recognized text · %lld characters"), count)
+    }
+
+    static func copiedCharacters(_ count: Int) -> String {
+        String(format: tr("Copied %lld characters"), count)
+    }
+
+    static func name(for language: TextLanguage) -> String {
+        switch language {
+        case .simplifiedChinese: languageSimplifiedChinese
+        case .traditionalChinese: languageTraditionalChinese
+        case .japanese: languageJapanese
+        case .korean: languageKorean
+        case .english: languageEnglish
+        }
+    }
+
     static func shortcutConflict(_ value: String) -> String {
         String(format: tr("Already used by “%@”."), value)
     }
@@ -222,6 +289,7 @@ enum L10n {
         switch action {
         case .record: shortcutRecord
         case .screenshot: takeScreenshot
+        case .recognizeText: recognizeText
         case .pinClipboard: pinClipboard
         case .togglePins: togglePins
         case .toolPointer: toolPointer
@@ -241,6 +309,8 @@ enum L10n {
         case .save: save
         case .saveAs: saveAs
         case .pin: pinToScreen
+        case .scrollCapture: scrollCapture
+        case .recognizeSelection: recognizeSelection
         case .copyColor: copyColor
         case .pinCopy: copyImage
         case .pinSave: saveAs
@@ -258,6 +328,6 @@ enum L10n {
     }
 
     private static func tr(_ key: String) -> String {
-        Bundle.main.localizedString(forKey: key, value: key, table: nil)
+        source.withLockUnchecked { $0 }.localizedString(forKey: key, value: key, table: nil)
     }
 }

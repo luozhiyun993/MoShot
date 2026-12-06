@@ -33,6 +33,9 @@ final class AppSettings: ObservableObject {
         static let cardAfterSave = "showCardAfterSave"
         static let pinShadow = "pinShadow"
         static let pinsInRecordings = "pinsInRecordings"
+        static let textLanguage = "textLanguage"
+        static let copyRecognizedText = "copyRecognizedText"
+        static let mergeRecognizedLines = "mergeRecognizedLines"
     }
 
     static let countdownChoices = [0, 3, 5]
@@ -66,7 +69,8 @@ final class AppSettings: ObservableObject {
     @Published var masterRetentionDays: Int { didSet { defaults.set(masterRetentionDays, forKey: Key.retentionDays) } }
     /// Seconds before the result card slides away on its own; 0 keeps it until closed.
     @Published var cardAutoDismissSeconds: Int { didSet { defaults.set(cardAutoDismissSeconds, forKey: Key.cardDismiss) } }
-    /// "" follows the system, otherwise a language code such as "en" or "zh-Hans". Applies after a restart.
+    /// "" follows the system, otherwise a language code such as "en" or "zh-Hans". MoShot's own
+    /// strings change at once; `AppleLanguages` makes the system's parts follow at the next launch.
     @Published var languageOverride: String {
         didSet {
             defaults.set(languageOverride, forKey: Key.language)
@@ -75,6 +79,10 @@ final class AppSettings: ObservableObject {
             } else {
                 defaults.set([languageOverride], forKey: "AppleLanguages")
             }
+            // With the override gone, this reads the system-wide list.
+            L10n.setLanguage(
+                languageOverride, systemLanguages: defaults.stringArray(forKey: "AppleLanguages") ?? Locale.preferredLanguages
+            )
         }
     }
 
@@ -99,6 +107,15 @@ final class AppSettings: ObservableObject {
     @Published var showCardAfterSave: Bool { didSet { defaults.set(showCardAfterSave, forKey: Key.cardAfterSave) } }
     @Published var pinShadow: Bool { didSet { defaults.set(pinShadow, forKey: Key.pinShadow) } }
     @Published var pinsInRecordings: Bool { didSet { defaults.set(pinsInRecordings, forKey: Key.pinsInRecordings) } }
+
+    // Text recognition
+    @Published var textLanguage: TextLanguage { didSet { defaults.set(textLanguage.rawValue, forKey: Key.textLanguage) } }
+    /// Put the text on the clipboard as soon as it is recognised, without showing the result panel.
+    @Published var copyRecognizedText: Bool { didSet { defaults.set(copyRecognizedText, forKey: Key.copyRecognizedText) } }
+    /// The result panel's "merge lines" switch, as the user last left it.
+    @Published var mergeRecognizedLines: Bool {
+        didSet { defaults.set(mergeRecognizedLines, forKey: Key.mergeRecognizedLines) }
+    }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -135,6 +152,9 @@ final class AppSettings: ObservableObject {
         showCardAfterSave = defaults.object(forKey: Key.cardAfterSave) as? Bool ?? true
         pinShadow = defaults.object(forKey: Key.pinShadow) as? Bool ?? true
         pinsInRecordings = defaults.object(forKey: Key.pinsInRecordings) as? Bool ?? true
+        textLanguage = defaults.string(forKey: Key.textLanguage).flatMap(TextLanguage.init) ?? .simplifiedChinese
+        copyRecognizedText = defaults.object(forKey: Key.copyRecognizedText) as? Bool ?? false
+        mergeRecognizedLines = defaults.object(forKey: Key.mergeRecognizedLines) as? Bool ?? false
     }
 
     private func store<Value: Encodable>(_ value: Value, forKey key: String) {

@@ -76,6 +76,15 @@ struct AnnotationToolbar: View {
 
             separator
 
+            BarButton(model: model, systemImage: "scroll", title: model.title(L10n.scrollCapture, .scrollCapture)) {
+                model.perform(.scrollCapture)
+            }
+            BarButton(model: model, systemImage: "text.viewfinder", title: model.title(L10n.recognizeText, .recognizeSelection)) {
+                model.perform(.recognizeSelection)
+            }
+
+            separator
+
             BarButton(model: model, systemImage: "xmark", title: "\(L10n.cancel)  ⎋") { model.cancel() }
             BarButton(model: model, systemImage: "pin", title: model.title(L10n.pinToScreen, .pin)) { model.perform(.pin) }
             BarButton(model: model, systemImage: "square.and.arrow.down", title: model.title(L10n.save, .save)) {

@@ -10,6 +10,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     struct Actions {
         var screenshot: () -> Void
+        var recognizeText: () -> Void
         var recordRegion: () -> Void
         var recordFullScreen: () -> Void
         var stop: () -> Void
@@ -105,6 +106,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let pins = actions.pinState()
 
         menu.addItem(item(L10n.takeScreenshot, #selector(screenshot), shortcut: .screenshot))
+        menu.addItem(item(L10n.recognizeText, #selector(recognizeText), shortcut: .recognizeText))
         menu.addItem(.separator())
         menu.addItem(item(L10n.recordRegion, #selector(recordRegion), shortcut: .record))
         menu.addItem(item(L10n.recordFullScreen, #selector(recordFullScreen)))
@@ -148,6 +150,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     @objc private func screenshot() { actions.screenshot() }
+    @objc private func recognizeText() { actions.recognizeText() }
     @objc private func recordRegion() { actions.recordRegion() }
     @objc private func recordFullScreen() { actions.recordFullScreen() }
     @objc private func pinClipboard() { actions.pinClipboard() }

@@ -9,6 +9,12 @@ final class SettingsWindowController {
 
     init(makeContent: @escaping () -> SettingsView) {
         self.makeContent = makeContent
+        // The panes redraw themselves; the title bar is AppKit's and has to be told.
+        NotificationCenter.default.addObserver(forName: L10n.languageChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.window?.title = L10n.settingsTitle
+            }
+        }
     }
 
     func show() {

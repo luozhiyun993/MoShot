@@ -8,6 +8,7 @@ struct KeyCombo: Equatable, Codable, Sendable {
 
     static let defaultRecord = KeyCombo(keyCode: UInt32(kVK_ANSI_R), modifiers: UInt32(cmdKey | controlKey))
     static let escape = KeyCombo(keyCode: UInt32(kVK_Escape), modifiers: 0)
+    static let returnKey = KeyCombo(keyCode: UInt32(kVK_Return), modifiers: 0)
 
     init(keyCode: UInt32, modifiers: UInt32) {
         self.keyCode = keyCode

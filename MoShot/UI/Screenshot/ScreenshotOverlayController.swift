@@ -15,6 +15,44 @@ struct ScreenshotCapture {
     var native: RenderedScreenshot
     /// Where the selection was, in AppKit's global coordinates (origin bottom-left).
     var screenRect: CGRect
+    /// The display the selection is on, and that screen's frame in AppKit's global coordinates.
+    var displayID: CGDirectDisplayID
+    var screenFrame: CGRect
+    /// The selection in the display's own points (origin top-left).
+    var localRect: CGRect
+}
+
+/// A spinner on a dark tile, shown in the selection while its text is being recognised.
+private final class BusyView: NSView {
+    private let spinner = NSProgressIndicator()
+
+    override init(frame: CGRect) {
+        super.init(frame: CGRect(x: 0, y: 0, width: 44, height: 44))
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.black.withAlphaComponent(0.7).cgColor
+        layer?.cornerRadius = 10
+        spinner.style = .spinning
+        spinner.controlSize = .small
+        spinner.appearance = NSAppearance(named: .darkAqua)
+        spinner.sizeToFit()
+        spinner.setFrameOrigin(CGPoint(x: (44 - spinner.frame.width) / 2, y: (44 - spinner.frame.height) / 2))
+        addSubview(spinner)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func setAnimating(_ animating: Bool) {
+        if animating {
+            spinner.startAnimation(nil)
+        } else {
+            spinner.stopAnimation(nil)
+        }
+    }
 }
 
 /// A small dark label, used for the toolbar's tooltips.
@@ -53,6 +91,17 @@ final class ScreenshotOverlayController {
         /// Return or a double-click: what Settings says, copy by default.
         case enter
         case copy, save, saveAs, pin
+        /// Read the text in the selection; no picture is kept.
+        case recognizeText
+        /// Go on to a scrolling screenshot of the selection.
+        case scrollCapture
+    }
+
+    enum Mode {
+        /// Select, annotate, then copy, save or pin.
+        case screenshot
+        /// Select, and the text in the selection is recognised straight away.
+        case text
     }
 
     /// Anything smaller is a slip of the mouse.
@@ -70,6 +119,7 @@ final class ScreenshotOverlayController {
     }
 
     let settings: AppSettings
+    let mode: Mode
     var onOutput: ((Output, ScreenshotCapture) -> Void)?
     var onCancel: (() -> Void)?
 
@@ -80,6 +130,10 @@ final class ScreenshotOverlayController {
     private var toolbarVisible = true
     private let tip = TipView(frame: .zero)
     private var tipTask: Task<Void, Never>?
+    private let busyView = BusyView(frame: .zero)
+    private var busyTask: Task<Void, Never>?
+    /// The text in the selection is being recognised; only Esc does anything.
+    private(set) var isBusy = false
 
     private(set) var activeScreen: Int?
     private(set) var selection: CGRect?
@@ -128,9 +182,15 @@ final class ScreenshotOverlayController {
     private var hoverScreen: Int?
     private var hoverAnchor: CGRect?
 
-    init(settings: AppSettings, detector: TargetDetector) {
+    init(settings: AppSettings, detector: TargetDetector, mode: Mode = .screenshot) {
         self.settings = settings
         self.detector = detector
+        self.mode = mode
+    }
+
+    /// What the badge at the top says before anything is selected.
+    var hint: String {
+        mode == .text ? L10n.textRecognitionHint : L10n.screenshotHint
     }
 
     // MARK: - Presenting
@@ -201,6 +261,8 @@ final class ScreenshotOverlayController {
     func close() {
         tipTask?.cancel()
         flashTask?.cancel()
+        busyTask?.cancel()
+        busyView.removeFromSuperview()
         tip.removeFromSuperview()
         toolbarHost?.removeFromSuperview()
         toolbarHost = nil
@@ -238,6 +300,36 @@ final class ScreenshotOverlayController {
             self?.flashMessage = nil
             self?.redrawAll()
         }
+    }
+
+    /// Recognition takes a moment: block input, and show a spinner if it takes more than that.
+    func setBusy(_ busy: Bool) {
+        isBusy = busy
+        busyTask?.cancel()
+        busyView.setAnimating(false)
+        busyView.removeFromSuperview()
+        layoutToolbar()
+        guard busy else { return }
+        busyTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled, let self, self.isBusy, let canvas = self.activeCanvas, let rect = self.selection else { return }
+            let size = self.busyView.frame.size
+            self.busyView.setFrameOrigin(CGPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2))
+            canvas.addSubview(self.busyView)
+            self.busyView.setAnimating(true)
+        }
+    }
+
+    /// Nothing came of the recognition: say why and let the user choose again.
+    func recognitionFailed(_ message: String) {
+        setBusy(false)
+        if mode == .text, let index = activeScreen {
+            setSelection(nil, screen: index)
+            if contexts.indices.contains(index), let point = contexts[index].canvas.mousePoint {
+                updateHover(at: point, screen: index)
+            }
+        }
+        flash(message)
     }
 
     private var activeCanvas: ScreenshotCanvasView? {
@@ -473,6 +565,10 @@ final class ScreenshotOverlayController {
         case .save: finish(.save)
         case .saveAs: finish(.saveAs)
         case .pin: finish(.pin)
+        case .scrollCapture:
+            if hasSelection { finish(.scrollCapture) }
+        case .recognizeSelection:
+            if hasSelection { finish(.recognizeText) }
         case .copyColor:
             guard let point, let sample = sample(at: point, screen: index) else { return }
             let text = sample.colorText(hex: showsHexColor)
@@ -486,20 +582,24 @@ final class ScreenshotOverlayController {
 
     // MARK: - Output
 
-    func finish(_ output: Output) {
+    func finish(_ requested: Output) {
+        guard !isBusy else { return }
+        let output = mode == .text ? .recognizeText : requested
         activeCanvas?.finishEditing()
         if selection == nil, let index = hoverScreen {
             // No region yet: take the highlighted target as it is.
             adoptHover(screen: index)
         }
-        guard let capture = renderCapture() else {
+        // Text is read from the screen as it was, and a scrolling screenshot starts afresh.
+        let annotated = output != .recognizeText && output != .scrollCapture
+        guard let capture = renderCapture(annotated: annotated) else {
             NSSound.beep()
             return
         }
         onOutput?(output, capture)
     }
 
-    private func renderCapture() -> ScreenshotCapture? {
+    private func renderCapture(annotated: Bool) -> ScreenshotCapture? {
         guard let index = activeScreen, let selection, contexts.indices.contains(index) else { return nil }
         let context = contexts[index]
         let scale = context.imageScale
@@ -515,7 +615,7 @@ final class ScreenshotOverlayController {
         func render(_ outputScale: CGFloat) -> RenderedScreenshot? {
             ScreenshotRenderer.render(
                 base: context.snapshot.image, canvasSize: context.canvas.bounds.size, selection: rect,
-                items: document.items, mosaic: context.mosaic, outputScale: outputScale
+                items: annotated ? document.items : [], mosaic: context.mosaic, outputScale: outputScale
             )
         }
         guard let native = render(scale) else { return nil }
@@ -524,7 +624,10 @@ final class ScreenshotOverlayController {
         return ScreenshotCapture(
             output: output,
             native: native,
-            screenRect: CGRect(x: frame.minX + rect.minX, y: frame.maxY - rect.maxY, width: rect.width, height: rect.height)
+            screenRect: CGRect(x: frame.minX + rect.minX, y: frame.maxY - rect.maxY, width: rect.width, height: rect.height),
+            displayID: context.snapshot.displayID,
+            screenFrame: frame,
+            localRect: rect
         )
     }
 
@@ -532,7 +635,9 @@ final class ScreenshotOverlayController {
 
     private func layoutToolbar() {
         guard let host = toolbarHost else { return }
-        guard toolbarVisible, let index = activeScreen, let rect = selection, contexts.indices.contains(index) else {
+        guard toolbarVisible, mode == .screenshot, !isBusy,
+              let index = activeScreen, let rect = selection, contexts.indices.contains(index)
+        else {
             host.isHidden = true
             hideTip()
             return
