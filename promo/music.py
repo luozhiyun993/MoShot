@@ -7,8 +7,10 @@ Sound effects are placed from out/cues.json, which render.mjs writes from the an
 timeline, so they stay in sync when the animation timing changes.
 
     python3 music.py            # needs numpy
+    OUT=out/shot python3 music.py   # for the video rendered into that folder
 """
 import json
+import os
 import wave
 from pathlib import Path
 
@@ -17,7 +19,7 @@ import numpy as np
 SR = 48000
 BEAT = 0.5
 BAR = 2.0
-OUT = Path(__file__).parent / "out"
+OUT = Path(__file__).parent / os.environ.get("OUT", "out")
 CUES = json.loads((OUT / "cues.json").read_text())
 DUR = float(CUES["duration"])
 N = int(SR * DUR)
@@ -255,6 +257,26 @@ def chord_for(bar: int) -> str:
     return LOOP[(bar - 4) % 4]
 
 
+# Where the sections are. A video that is not laid out like the 52-second ones says so in
+# cues.json: when the feature grid starts, when the ending starts, and where each demo begins.
+# The demo is made of four-bar phrases; the feature grid always takes the three bars before the ending.
+STRUCTURE = CUES.get("structure") or {}
+DEMO = float(STRUCTURE.get("demo", 8.0))
+FEAT = float(STRUCTURE.get("feat", 40.0))
+END = float(STRUCTURE.get("cta", 46.0))
+DROPS = [float(t) for t in STRUCTURE.get("drops", [DEMO])]
+FIRST_BAR, FEAT_BAR, END_BAR = int(DEMO / BAR), int(FEAT / BAR), int(END / BAR)
+assert FIRST_BAR == 4 and END_BAR - FEAT_BAR == 3 and (FEAT_BAR - FIRST_BAR) % 4 == 0, "unsupported structure"
+
+PHRASES = [
+    dict(),                                               # groove only
+    dict(clap=True, melody=MELODY_A),
+    dict(light=True),                                     # thinner arrangement
+    dict(clap=True, open_hat=True, melody=MELODY_B),
+]
+ENDING = dict(clap=True, open_hat=True, melody=MELODY_A)
+
+
 # intro (bars 0–1): one stab per line of text, then three falling notes as the lines are struck out
 for at, name in ((0.0, "Am"), (1.0, "F"), (2.0, "G")):
     for note in CHORDS[name]["pad"]:
@@ -276,15 +298,16 @@ fx.add(reverse_cymbal(1.0), 7.0, 0.2)
 for at in (7.5, 7.75):
     kicks.add(KICK, at, 0.6)
 
-for bar in range(2, 23):
+for bar in range(2, END_BAR):
     start = bar * BAR
-    name = ("F", "G")[bar - 2] if bar < 4 else (("F", "C", "G")[bar - 20] if bar >= 20 else chord_for(bar))
+    groove = bar >= FIRST_BAR
+    ending = bar >= FEAT_BAR
+    phrase = ENDING if ending else (PHRASES[((bar - FIRST_BAR) // 4) % len(PHRASES)] if groove else {})
+    name = ("F", "G")[bar - 2] if not groove else (("F", "C", "G")[bar - FEAT_BAR] if ending else chord_for(bar))
     chord = CHORDS[name]
-    groove = bar >= 4
-    light = 12 <= bar < 16                        # result-card scene: thinner arrangement
-    full = bar >= 16
+    light = phrase.get("light", False)
 
-    intensity = 0.55 if bar < 4 else (1.15 if bar >= 20 else 1.0)
+    intensity = 0.55 if not groove else (1.15 if ending else 1.0)
     for note in chord["pad"]:
         pads.add(pad(hz(note), BAR, 0.8 if not groove else 1.0), start, 0.06 * intensity)
 
@@ -301,41 +324,43 @@ for bar in range(2, 23):
         kicks.add(KICK, start + beat * BEAT, 0.8)
         kick_times.append(start + beat * BEAT)
         drums.add(HAT, start + beat * BEAT + BEAT / 2, 0.34 if beat % 2 else 0.27, pan=0.2)
-    if bar % 4 == 3 or bar == 22:                 # push into the next phrase
+    if bar % 4 == 3 or bar == END_BAR - 1:        # push into the next phrase
         kicks.add(KICK, start + 3.5 * BEAT, 0.7)
         fx.add(reverse_cymbal(0.9), start + BAR - 0.9, 0.2)
     for eighth in range(8):
         accent = 1.0 if eighth % 2 else 0.8
         low.add(bass(hz(chord["bass"])), start + eighth * BEAT / 2, 0.42 * accent)
-    if (8 <= bar < 12) or full:
+    if phrase.get("clap"):
         for beat in (1, 3):
             drums.add(CLAP, start + beat * BEAT, 0.5)
-    if bar >= 8:
+    if bar >= FIRST_BAR + 4:
         for sixteenth in range(16):
             drums.add(SHAKER, start + sixteenth * BEAT / 4, 0.12 if sixteenth % 4 == 2 else 0.07, pan=-0.3)
-    if full and bar % 2:
+    if phrase.get("open_hat") and bar % 2:
         drums.add(OPEN_HAT, start + 3.5 * BEAT, 0.2, pan=0.2)
-    if bar >= 20:
+    if ending:
         for beat in range(4):
             drums.add(OPEN_HAT, start + beat * BEAT + BEAT / 2, 0.13, pan=0.2)
 
-    melody = MELODY_A if (8 <= bar < 12 or bar >= 20) else (MELODY_B if 16 <= bar < 20 else None)
+    melody = phrase.get("melody")
     if melody:
-        for beat, length, note in melody[(bar - 4) % 4 if bar < 20 else bar - 20]:
+        for beat, length, note in melody[bar - FEAT_BAR if ending else (bar - FIRST_BAR) % 4]:
             lead.add(epiano(hz(note), length * BEAT), start + beat * BEAT, 0.22)
 
-for bar in (4, 8, 16, 20):
-    fx.add(crash(), bar * BAR, 0.16)
-fx.add(boom(), 8.0, 0.5)
+# a crash where a phrase starts, except going into a thin one, and at the feature grid
+for bar in range(FIRST_BAR, FEAT_BAR + 1, 4):
+    if bar == FEAT_BAR or not PHRASES[((bar - FIRST_BAR) // 4) % len(PHRASES)].get("light"):
+        fx.add(crash(), bar * BAR, 0.16)
+for at in DROPS:
+    fx.add(boom(), at, 0.5)
 
-# build into the ending: snare roll and riser across the last beat and a half of bar 22
+# build into the ending: snare roll and riser across the last beat and a half before it
 for i in range(12):
-    at = 44.5 + i * 0.125
+    at = END - 1.5 + i * 0.125
     drums.add(CLAP, at, 0.12 + 0.24 * i / 11)
-fx.add(sweep(1.5, 400, 10000), 44.5, 0.2)
+fx.add(sweep(1.5, 400, 10000), END - 1.5, 0.2)
 
-# outro (bars 23–25): land on C, arpeggio climbs, long tail
-END = 46.0
+# outro: land on C, arpeggio climbs, long tail
 fx.add(crash(0.8), END, 0.2)
 fx.add(boom(), END, 0.55)
 kicks.add(KICK, END, 0.9)
@@ -372,7 +397,7 @@ for cue in CUES["cues"]:
     elif kind == "key":
         sfx.add(tone(1150, 0.07, 0.012) + tone(190, 0.07, 0.03) * 0.9, at, 0.3 * gain)
     elif kind == "pop":
-        is_feature = 40.0 <= at < 43.0
+        is_feature = FEAT <= at < FEAT + 3.0
         base = POP_SCALE[pop_index % len(POP_SCALE)] if is_feature else hz("G5")
         pop_index += is_feature
         n = int(0.16 * SR)

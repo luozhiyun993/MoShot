@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<title>MoShot 0.2 – screenshots</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="shot.css">
+</head>
+<body>
+<div id="stage">
+  <!-- crayon filters shared by every hand-drawn stroke -->
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <filter id="crayon" x="-5%" y="-40%" width="110%" height="180%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="warp"/>
+        <feDisplacementMap in="SourceGraphic" in2="warp" scale="7" result="wobbly"/>
+        <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="9" result="grain"/>
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.55" result="mask"/>
+        <feComposite in="wobbly" in2="mask" operator="in"/>
+      </filter>
+      <filter id="paper">
+        <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="2"/>
+        <feColorMatrix type="matrix" values="0 0 0 0 0.18  0 0 0 0 0.16  0 0 0 0 0.25  0 0 0 0.9 -0.42"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <svg id="doodles" width="1920" height="1080" viewBox="0 0 1920 1080">
+    <g filter="url(#crayon)" fill="none" stroke-linecap="round">
+      <path class="dd" d="M70 190 V90 a24 24 0 0 1 24-24 H210" stroke="#676E8C" stroke-width="9" stroke-dasharray="34 22"/>
+      <path class="dd" d="M1850 880 v100 a24 24 0 0 1-24 24 H1700" stroke="#676E8C" stroke-width="9" stroke-dasharray="34 22"/>
+      <path class="dd" d="M1640 96 q40 -26 80 0 t80 0" stroke="#E7756A" stroke-width="10"/>
+      <path class="dd" d="M96 980 q40 -26 80 0 t80 0" stroke="#F2B84B" stroke-width="10"/>
+      <circle class="dd" cx="1812" cy="208" r="20" fill="#F2B84B" stroke="none"/>
+      <circle class="dd" cx="150" cy="860" r="14" fill="#8FC3D8" stroke="none"/>
+    </g>
+  </svg>
+
+  <svg id="grain" width="1920" height="1080"><rect width="1920" height="1080" filter="url(#paper)"/></svg>
+
+  <!-- 1. hook -->
+  <div id="hook" class="scene">
+    <div class="hook-line"><span class="q h">截图？</span><span class="a h">框不准。</span>
+      <svg class="strike" viewBox="0 0 900 60"><path pathLength="1" d="M8 34 C200 18 420 46 640 26 S860 30 892 24"/></svg></div>
+    <div class="hook-line"><span class="q h">标注？</span><span class="a h">换软件。</span>
+      <svg class="strike" viewBox="0 0 900 60"><path pathLength="1" d="M10 26 C180 40 400 16 620 34 S840 22 890 32"/></svg></div>
+    <div class="hook-line"><span class="q h">对照？</span><span class="a h">来回切。</span>
+      <svg class="strike" viewBox="0 0 900 60"><path pathLength="1" d="M6 30 C220 20 380 44 600 24 S820 36 894 26"/></svg></div>
+  </div>
+
+  <!-- 2. logo -->
+  <div id="logo" class="scene">
+    <div class="logo-row">
+      <img class="logo-icon" src="../MoShot/Resources/Assets.xcassets/AppIcon.appiconset/icon_1024.png" alt="">
+      <div class="logo-text">
+        <div class="wordmark h"><span>M</span><span>o</span><span>S</span><span>h</span><span>o</span><span>t</span><em class="ver">0.2</em></div>
+        <div class="tagline h">这次，是真的截图
+          <svg class="underline" viewBox="0 0 520 40"><path pathLength="1" d="M8 22 C120 8 260 34 380 16 S490 20 512 14"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="logo-sub">新增 · 截图 · 标注 · 贴在屏幕上</div>
+  </div>
+
+  <!-- 3–7. product demo -->
+  <div id="demo" class="scene shot">
+    <div id="headers"></div>
+    <div id="frame">
+      <div id="cam">
+        <div id="desk">
+          <div id="world">
+            <div class="wall"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
+            <div id="menubar">
+              <b>周报</b><span>文件</span><span>编辑</span><span>显示</span><span>窗口</span><span>帮助</span>
+              <div class="mb-right">
+                <span id="status-item">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="#1d1d1f" stroke-width="1.9"/><circle cx="12" cy="12" r="4.4" fill="#1d1d1f"/></svg>
+                  <i id="pin-dot"></i>
+                </span>
+                <span>周五 10:24</span>
+              </div>
+            </div>
+            <div id="slot-a"></div>
+            <div id="slot-b"></div>
+          </div>
+
+          <div id="editor" class="win">
+            <div class="titlebar"><i></i><i></i><i></i><em>theme.css</em></div>
+            <div class="code">
+              <div><u>1</u><b>:root</b> {</div>
+              <div><u>2</u>  --navy: <s>#2D3250</s>;</div>
+              <div><u>3</u>  <span id="ed-typed"></span><em id="ed-caret"></em></div>
+              <div><u>4</u>}</div>
+              <div><u>5</u></div>
+              <div><u>6</u><b>.button</b> {</div>
+              <div><u>7</u>  background: var(--coral);</div>
+              <div><u>8</u>  border-radius: 12px;</div>
+              <div><u>9</u>}</div>
+            </div>
+          </div>
+
+          <div id="chat" class="win">
+            <div class="titlebar"><i></i><i></i><i></i><em>消息</em></div>
+            <div class="chat-body">
+              <div class="chat-side">
+                <div class="contact on"><u style="background:#F2B84B">林</u></div>
+                <div class="contact"><u style="background:#8FC3D8">产</u></div>
+                <div class="contact"><u style="background:#E7756A">设</u></div>
+                <div class="contact"><u style="background:#9AA0BC">周</u></div>
+              </div>
+              <div class="chat-main">
+                <div class="chat-head">小林</div>
+                <div class="msgs">
+                  <div class="msg in" id="msg-q"><u style="background:#F2B84B">林</u><p>上周新用户怎么涨了这么多？</p></div>
+                  <div class="msg out" id="msg-shot"><div class="shot-bubble" id="bubble-slot"></div></div>
+                  <div class="msg in" id="msg-typing"><u style="background:#F2B84B">林</u><p class="dots"><i></i><i></i><i></i></p></div>
+                  <div class="msg in" id="msg-a"><u style="background:#F2B84B">林</u><p>原来是周五那次上线，看懂了 👍</p></div>
+                </div>
+                <div class="chat-input" id="chat-input"><span id="chat-placeholder">发消息…</span><div id="thumb-slot"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="pin"><div id="pin-img"></div><span id="pin-zoom">100%</span></div>
+
+          <!-- MoShot screenshot overlay -->
+          <div id="sel"><span id="sel-name"></span><span id="sel-size"></span></div>
+          <div id="anno-slot"></div>
+          <div id="shotbar">
+            <div class="tbar main">
+              <span class="tb" data-tool="shape"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/></svg></span>
+              <span class="tb" data-tool="arrow"><svg viewBox="0 0 24 24"><path d="M5 19L18.5 5.5M9.5 5H19v9.5"/></svg></span>
+              <span class="tb" data-tool="pen"><svg viewBox="0 0 24 24"><path d="M4 17c3-9 5 5 8-3s4-2 8-6"/></svg></span>
+              <span class="tb" data-tool="highlighter"><svg viewBox="0 0 24 24"><path d="M8.5 15.5l8-9 3 2.8-8 9H8.5zM4.5 20h15"/></svg></span>
+              <span class="tb" data-tool="mosaic"><svg viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><rect x="5" y="5" width="6" height="6" rx="1"/><rect x="13" y="13" width="6" height="6" rx="1"/><rect x="13" y="5" width="6" height="6" rx="1" opacity=".35"/><rect x="5" y="13" width="6" height="6" rx="1" opacity=".35"/></g></svg></span>
+              <span class="tb" data-tool="text"><svg viewBox="0 0 24 24"><path d="M6 7V5.5h12V7M12 5.5v13M9.5 18.5h5"/></svg></span>
+              <span class="tb" data-tool="number"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M10.6 9.6l1.9-1.3v7.6"/></svg></span>
+              <span class="tb" data-tool="eraser"><svg viewBox="0 0 24 24"><path d="M9 18.5l-4-4L13.5 6l5.5 5.5-7 7H9zM4.5 20.5h15"/></svg></span>
+              <i class="sep"></i>
+              <span class="tb" id="tb-undo"><svg viewBox="0 0 24 24"><path d="M9 6.5L4.5 11 9 15.5M5 11h9.5a4.5 4.5 0 0 1 0 9H12"/></svg></span>
+              <span class="tb dim"><svg viewBox="0 0 24 24"><path d="M15 6.5l4.5 4.5-4.5 4.5M19 11H9.5a4.5 4.5 0 0 0 0 9H12"/></svg></span>
+              <i class="sep"></i>
+              <span class="tb"><svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></span>
+              <span class="tb" id="tb-pin"><svg viewBox="0 0 24 24"><path d="M9 4.5h6l-.8 5.5 3.3 3.5h-11L9.8 10zM12 13.5V20"/></svg></span>
+              <span class="tb"><svg viewBox="0 0 24 24"><path d="M12 4.5v10M8 10.5l4 4 4-4M5.5 19h13"/></svg></span>
+              <span class="copy" id="tb-copy"><svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M5.5 15V6.7a1.7 1.7 0 0 1 1.7-1.7H15"/></svg>复制</span>
+            </div>
+            <div class="tbar opts" id="opts">
+              <div class="og" id="og-colors">
+                <i class="cd on" style="background:#FF3B30"></i><i class="cd" style="background:#FF9500"></i><i class="cd" style="background:#FFCC00"></i><i class="cd" style="background:#34C759"></i>
+                <i class="cd" style="background:#0A7AFF"></i><i class="cd" style="background:#AF52DE"></i><i class="cd" style="background:#fff"></i><i class="cd" style="background:#1d1d1f"></i>
+              </div>
+              <i class="sep" id="og-sep"></i>
+              <div class="og" id="og-width"><span class="wd"><i style="width:4px;height:4px"></i></span><span class="wd on"><i style="width:7px;height:7px"></i></span><span class="wd"><i style="width:10px;height:10px"></i></span></div>
+              <div class="og" id="og-mosaic"><span class="pill on">像素化</span><span class="pill">模糊</span><i class="sep"></i><span class="wd"><i style="width:4px;height:4px"></i></span><span class="wd on"><i style="width:7px;height:7px"></i></span><span class="wd"><i style="width:10px;height:10px"></i></span></div>
+              <div class="og" id="og-text"><span class="pill">小</span><span class="pill on">中</span><span class="pill">大</span></div>
+            </div>
+          </div>
+
+          <div id="toast"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#34C759"/><path d="M7 12.4l3.4 3.4L17.2 8.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>已复制</div>
+
+          <div id="mag">
+            <div class="lens"><div id="mag-world"></div><i class="grid"></i><i class="mid"></i></div>
+            <div class="info"><span id="mag-xy">X 0  Y 0</span><span><i id="mag-chip"></i><b id="mag-hex">#FFFFFF</b></span></div>
+          </div>
+
+          <div id="clicks"></div>
+          <div id="cursor">
+            <svg class="arrow" viewBox="0 0 28 36"><path d="M3 2v25.5l6.6-6.2 4.4 10.2 4.6-2-4.4-10H23z" fill="#111" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
+            <svg class="cross" viewBox="0 0 40 40"><path d="M20 3v34M3 20h34" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M20 4v32M4 20h32" stroke="#111" stroke-width="2" stroke-linecap="round"/></svg>
+          </div>
+        </div>
+      </div>
+      <div id="keys">
+        <div class="key"><small>control</small><b>⌃</b></div>
+        <div class="key"><small>command</small><b>⌘</b></div>
+        <div class="key"><b class="letter">S</b></div>
+      </div>
+      <div id="hint-paste" class="hint-keys"><div class="key"><small>command</small><b>⌘</b></div><div class="key"><b class="letter">V</b></div></div>
+      <div id="hint-shot" class="hint-keys"><div class="key"><small>control</small><b>⌃</b></div><div class="key"><small>command</small><b>⌘</b></div><div class="key"><b class="letter">S</b></div></div>
+    </div>
+  </div>
+
+  <!-- 8. features -->
+  <div id="features" class="scene">
+    <div class="feat-title h">细节，都替你想好了</div>
+    <div class="grid">
+      <div class="feat"><div class="fi" style="background:#BFDDE8"><svg viewBox="0 0 48 48" fill="none" stroke="#2D3250" stroke-width="3.2" stroke-linecap="round"><circle cx="21" cy="21" r="12" fill="#fff"/><path d="M30 30l11 11"/><rect x="16.5" y="16.5" width="9" height="9" rx="1.5" fill="#E7756A" stroke="none"/></svg></div>
+        <b class="h">放大镜取色</b><p>显示坐标和颜色，<br>按 C 复制色值</p></div>
+      <div class="feat"><div class="fi" style="background:#F6D58E"><svg viewBox="0 0 48 48" fill="none" stroke="#2D3250" stroke-width="3.2" stroke-linejoin="round"><rect x="10" y="12" width="28" height="24" rx="3" fill="#fff"/><g fill="#fff"><rect x="6.5" y="8.5" width="7" height="7"/><rect x="34.5" y="8.5" width="7" height="7"/><rect x="6.5" y="32.5" width="7" height="7"/><rect x="34.5" y="32.5" width="7" height="7"/></g></svg></div>
+        <b class="h">画完还能改</b><p>选中标注，再调颜色、<br>粗细和位置</p></div>
+      <div class="feat"><div class="fi" style="background:#F3B5AE"><svg viewBox="0 0 48 48" fill="none" stroke="#2D3250" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="13" width="38" height="24" rx="5" fill="#fff"/><path d="M12 21h2M19 21h2M26 21h2M33 21h2M15 29h18"/></svg></div>
+        <b class="h">快捷键随你定</b><p>全局、截图中、贴图上，<br>每个快捷键都能改</p></div>
+      <div class="feat"><div class="fi" style="background:#CFD3E6"><svg viewBox="0 0 48 48" fill="none" stroke="#2D3250" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="9" width="28" height="33" rx="4" fill="#fff"/><rect x="18" y="5" width="12" height="8" rx="2.5" fill="#2D3250"/><path d="M16 34l6-7 4 4 3-3 4 6z" fill="#E7756A" stroke="none"/></svg></div>
+        <b class="h">剪贴板也能贴</b><p>⌃⌘V 把剪贴板里的图片<br>贴到屏幕上</p></div>
+      <div class="feat"><div class="fi" style="background:#C9E6C3"><svg viewBox="0 0 48 48" fill="none" stroke="#2D3250" stroke-width="3.2" stroke-linejoin="round"><rect x="5" y="9" width="38" height="28" rx="4" fill="#fff"/><rect x="24" y="15" width="14" height="11" rx="2" fill="#F2B84B"/><circle cx="12.5" cy="16.5" r="3.4" fill="#FF3B30" stroke="none"/></svg></div>
+        <b class="h">贴图能进录屏</b><p>录屏时，贴图会一起<br>出现在画面里</p></div>
+      <div class="feat"><div class="fi" style="background:#F6D58E"><svg viewBox="0 0 48 48" fill="none" stroke="#2D3250" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16l-6 6 6 6"/><path d="M6 22h23a11 11 0 0 1 0 22H18"/></svg></div>
+        <b class="h">误关可以找回</b><p>最近关闭的 10 张贴图，<br>随时恢复</p></div>
+    </div>
+  </div>
+
+  <!-- 9. call to action -->
+  <div id="cta" class="scene">
+    <img class="cta-icon" src="../MoShot/Resources/Assets.xcassets/AppIcon.appiconset/icon_1024.png" alt="">
+    <div class="cta-name h">MoShot <em class="ver">0.2</em></div>
+    <div class="cta-tag h">截图、标注、贴在屏幕上。</div>
+    <div class="badges"><span>免费</span><span>开源 · MIT</span><span>macOS 15 及以上</span></div>
+    <div class="term"><i>$</i><span id="cmd"></span><em id="caret"></em></div>
+    <div class="repo">github.com/luozhiyun993/MoShot</div>
+  </div>
+
+</div>
+
+<script src="node_modules/gsap/dist/gsap.min.js"></script>
+<script src="lib.js"></script>
+<script src="scene.js"></script>
+<script src="part-shot.js"></script>
+<script src="shot.js"></script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<title>MoShot slides</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  /* 3:4 introduction images for image posts: slides.html?n=1 … 9, 1080×1440 each.
+     The pictures in them are frames of full.html that slides.mjs captures first. */
+  html, body { background: var(--cream); }
+  #stage { width: 1080px; height: 1440px; }
+  #grain { width: 100%; height: 100%; }
+  #doodles { width: 100%; height: 100%; opacity: .7; }
+
+  .top { position: absolute; left: 64px; right: 64px; top: 54px; display: flex; align-items: center; gap: 16px; }
+  .top img { width: 68px; height: 68px; filter: drop-shadow(0 8px 12px rgba(45, 50, 80, .2)); }
+  .top b { font-size: 48px; font-weight: 800; letter-spacing: -1px; }
+  .top span { margin-left: auto; font-family: "SF Rounded", sans-serif; font-size: 27px; font-weight: 700; color: var(--navy2); padding: 6px 20px; border-radius: 26px; box-shadow: 0 0 0 3px var(--navy2); }
+
+  .body { position: absolute; left: 64px; right: 64px; top: 168px; }
+  .tag { display: inline-block; font-size: 30px; padding: 6px 22px; border-radius: 22px; background: var(--coral); color: #fff; box-shadow: 0 6px 0 #c95f55; }
+  h1 { margin: 26px 0 0; font-size: 108px; line-height: 1.13; letter-spacing: -1.5px; white-space: nowrap; }
+  h1 em { font-style: normal; color: var(--coral); position: relative; display: inline-block; }
+  h1 em svg { position: absolute; left: 0; bottom: -20px; width: 100%; height: 36px; overflow: visible; }
+  h1 em path { fill: none; stroke: var(--sun); stroke-width: 13; stroke-linecap: round; filter: url(#crayon); }
+  .lede { margin: 30px 0 0; font-size: 35px; line-height: 1.45; font-weight: 500; color: var(--navy2); }
+  .shot { margin-top: 44px; width: 952px; height: 535.5px; border-radius: 24px; overflow: hidden; background: #dbe9f4; box-shadow: 0 0 0 5px var(--navy), 0 30px 54px rgba(45, 50, 80, .26); }
+  .shot img { display: block; width: 100%; height: 100%; }
+  .points { margin: 56px 0 0; padding: 0; list-style: none; }
+  .points li { font-size: 41px; line-height: 1; margin-bottom: 36px; display: flex; align-items: center; gap: 18px; white-space: nowrap; }
+  .points svg { width: 44px; height: 44px; flex: none; overflow: visible; }
+  .points path { fill: none; stroke: var(--coral); stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; filter: url(#crayon); }
+  kbd { display: inline-block; font-family: "SF Rounded", sans-serif; font-size: 34px; font-weight: 700; color: var(--navy); background: #fff; border-radius: 10px; padding: 3px 13px; margin: 0 2px; box-shadow: 0 0 0 2px rgba(45, 50, 80, .2), 0 5px 0 #C9CCDA; }
+
+  /* the last slide: how to install */
+  .cmds { margin-top: 56px; padding: 34px 38px; border-radius: 24px; background: var(--navy); box-shadow: 0 12px 0 #1c2038; font-family: "SF Mono X", Menlo, monospace; font-size: 25px; line-height: 2.4; color: #fff; white-space: nowrap; }
+  .cmds i { font-style: normal; color: var(--sun); margin-right: 16px; }
+  .steps { margin: 78px 0 0; padding: 0; list-style: none; counter-reset: step; }
+  .steps li { counter-increment: step; display: flex; align-items: center; gap: 24px; font-size: 39px; font-weight: 500; margin-bottom: 44px; white-space: nowrap; }
+  .steps li::before { content: counter(step); flex: none; width: 64px; height: 64px; border-radius: 50%; background: var(--coral); color: #fff; font-family: "SF Rounded", sans-serif; font-weight: 800; font-size: 32px; display: grid; place-items: center; box-shadow: 0 6px 12px rgba(231, 117, 106, .35); }
+  .badges { margin-top: 70px; justify-content: flex-start; }
+  .badges span { font-size: 31px; padding: 10px 28px; }
+  .repo { margin-top: 60px; font-size: 42px; }
+
+  /* the cover: one picture of each half */
+  .duo { position: relative; margin-top: 52px; height: 790px; }
+  .duo figure { position: absolute; margin: 0; width: 740px; }
+  .duo .shot { margin: 0; width: 740px; height: 416.25px; }
+  .duo figure:nth-child(1) { left: 0; top: 0; transform: rotate(-2deg); }
+  .duo figure:nth-child(2) { right: 0; top: 318px; transform: rotate(2deg); }
+  .duo figcaption { position: absolute; left: 26px; top: -30px; height: 66px; padding: 0 26px 0 14px; border-radius: 33px; background: var(--navy); color: #fff; font-size: 31px; display: flex; align-items: center; gap: 14px; box-shadow: 0 7px 0 #1c2038; white-space: nowrap; }
+  .duo figure:nth-child(2) figcaption { left: auto; right: 26px; top: auto; bottom: -30px; }
+  .duo figcaption kbd { font-size: 28px; box-shadow: none; margin: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <filter id="crayon" x="-5%" y="-40%" width="110%" height="180%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="warp"/>
+        <feDisplacementMap in="SourceGraphic" in2="warp" scale="7" result="wobbly"/>
+        <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="9" result="grain"/>
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.55" result="mask"/>
+        <feComposite in="wobbly" in2="mask" operator="in"/>
+      </filter>
+      <filter id="paper">
+        <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="2"/>
+        <feColorMatrix type="matrix" values="0 0 0 0 0.18  0 0 0 0 0.16  0 0 0 0 0.25  0 0 0 0.9 -0.42"/>
+      </filter>
+    </defs>
+  </svg>
+  <svg id="doodles" viewBox="0 0 1080 1440">
+    <g filter="url(#crayon)" fill="none" stroke-linecap="round">
+      <path d="M1040 1250 v110 a24 24 0 0 1-24 24 H900" stroke="#676E8C" stroke-width="9" stroke-dasharray="34 22"/>
+      <path d="M52 1384 q36 -24 72 0 t72 0" stroke="#BFDDE8" stroke-width="10"/>
+      <circle cx="1012" cy="196" r="15" fill="#F2B84B" stroke="none"/>
+    </g>
+  </svg>
+  <svg id="grain"><rect width="100%" height="100%" filter="url(#paper)"/></svg>
+
+  <div class="top"><img src="../MoShot/Resources/Assets.xcassets/AppIcon.appiconset/icon_1024.png" alt=""><b class="h">MoShot</b><span id="page"></span></div>
+  <div class="body" id="body"></div>
+</div>
+<script>
+  const K = t => `<kbd>${t}</kbd>`;
+  const SLIDES = [
+    { tag: 'macOS 菜单栏工具', title: ['截图和录屏', '<em>一个就够</em>'], lede: '免费、开源，所有内容只在本机处理',
+      duo: [['annotate', '⌃⌘S', '截图 · 标注 · 贴图'], ['formats', '⌃⌘R', '录屏 · GIF 或 MP4']] },
+    { tag: '截图', title: ['选择框', '<em>自动贴合</em>窗口'], lede: `按 ${K('⌃⌘S')}，画面先冻结，不用抢时机`, frame: 'snap',
+      points: ['鼠标移到哪个窗口，就选哪个窗口', '想自己框，拖一下就行', '放大镜显示坐标和颜色，按 C 复制色值'] },
+    { tag: '标注', title: ['直接在图上', '<em>标注</em>'], lede: '工具栏就在选区下面，不用换软件', frame: 'annotate',
+      points: ['矩形、箭头、画笔、荧光笔', '马赛克和模糊，遮住不想给人看的内容', '文字和序号，画完还能选中再改'] },
+    { tag: '分享', title: ['复制，', '<em>粘贴</em>就能发'], lede: '回车或双击选区，截图就在剪贴板里了', frame: 'chat',
+      points: ['标注和截图合成一张图，粘贴到哪都行', `${K('⌘S')} 保存成 PNG 或 JPEG 文件`, '画错了可以撤销和重做'] },
+    { tag: '贴图', title: ['把截图', '<em>贴</em>在屏幕上'], lede: `按 ${K('⌘P')}，截图原地变成一张浮在最上面的图`, frame: 'pin',
+      points: ['拖动、滚轮缩放、调透明度', '对照着参考图写代码、填表格', `${K('⌃⌘V')} 把剪贴板里的图片也贴上来`] },
+    { tag: '录屏', title: ['像截图一样', '<em>录屏</em>'], lede: `按 ${K('⌃⌘R')}，框选一块区域就能录`, frame: 'record',
+      points: ['倒计时后开始，再按一次快捷键停止', '只录你框选的区域', '视频模式可以录系统声音和麦克风'] },
+    { tag: '录屏', title: ['GIF 还是 MP4', '<em>录完再定</em>'], lede: '每次录制保留一份母带，两种格式随时切换', frame: 'formats',
+      points: ['GIF：聊天里直接循环播放', 'MP4：更清晰、体积更小，还能带声音', 'GIF 只编码变化的部分，超出预算自动降档'] },
+    { tag: '分享', title: ['拖进聊天', '<em>直接发出去</em>'], lede: '录完弹出结果卡片，预览图可以直接拖走', frame: 'share',
+      points: ['也可以点「复制」再粘贴', '复制的只是文件引用，不会撑大剪贴板', '一个问题，一段几秒钟的动图就说清了'] },
+    { tag: '安装', title: ['免费、开源', '<em>现在就装</em>'], lede: 'macOS 15 及以上 · Apple 芯片和 Intel 都支持', install: true },
+  ];
+  const CHECK = '<svg viewBox="0 0 46 46"><path d="M6 25 L18 37 L40 9"/></svg>';
+  const UNDER = '<svg viewBox="0 0 400 36" preserveAspectRatio="none"><path d="M6 20 C90 6 190 30 280 14 S370 18 394 12"/></svg>';
+  const n = Math.min(SLIDES.length, Math.max(1, Number(new URLSearchParams(location.search).get('n') || 1)));
+  const s = SLIDES[n - 1];
+  document.getElementById('page').textContent = `${n} / ${SLIDES.length}`;
+  const title = s.title.join('<br>').replace('</em>', UNDER + '</em>');
+  const middle = s.duo ? `
+    <div class="duo">${s.duo.map(([frame, key, text]) => `<figure><div class="shot"><img src="out/slides/frames/${frame}.png" alt=""></div><figcaption class="h">${K(key)}${text}</figcaption></figure>`).join('')}</div>` : s.install ? `
+    <div class="cmds"><div><i>$</i>brew install --cask luozhiyun993/tap/moshot</div><div><i>$</i>xattr -dr com.apple.quarantine /Applications/MoShot.app</div></div>
+    <ol class="steps h"><li>在终端里执行上面两行</li><li>首次使用，按提示授权「录屏与系统录音」</li><li>${K('⌃⌘S')} 截图　${K('⌃⌘R')} 录屏</li></ol>
+    <div class="badges"><span>免费</span><span>开源 · MIT</span><span>中文 / English</span></div>
+    <div class="repo">github.com/luozhiyun993/MoShot</div>` : `
+    <div class="shot"><img src="out/slides/frames/${s.frame}.png" alt=""></div>
+    <ul class="points h">${s.points.map(p => `<li>${CHECK}${p}</li>`).join('')}</ul>`;
+  document.getElementById('body').innerHTML = `<span class="tag h">${s.tag}</span><h1 class="h">${title}</h1><p class="lede">${s.lede}</p>${middle}`;
+  window.COUNT = SLIDES.length;
+  Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode().catch(() => {}))]).then(() => { window.READY = true; });
+</script>
+</body>
+</html>

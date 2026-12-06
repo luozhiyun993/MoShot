@@ -1,0 +1,119 @@
+/* Styles for the screenshot demo (shot.html, full.html). The backdrop, type, chat, key caps,
+   feature grid and ending come from style.css. Rules that would clash with the recording demo
+   are limited to a scene with the class "shot". */
+
+.ver { font-style: normal; display: inline-block; background: var(--coral); color: #fff; letter-spacing: 0; font-weight: 800; }
+.wordmark .ver { font-size: 56px; border-radius: 24px; padding: 6px 22px; margin-left: 24px; vertical-align: 70px; }
+.cta-name .ver { font-size: 44px; border-radius: 20px; padding: 4px 18px; vertical-align: 44px; }
+
+#world { position: absolute; inset: 0; }
+#slot-a { position: absolute; left: 120px; top: 70px; }
+#slot-b { position: absolute; left: 1030px; top: 110px; }
+#pin-dot { position: absolute; right: -4px; top: -1px; width: 7px; height: 7px; border-radius: 50%; background: #1d1d1f; }
+
+/* ---------- the report window ---------- */
+.dash { left: 0; top: 0; width: 860px; height: 540px; }
+.dash .side { position: absolute; left: 0; top: 44px; bottom: 0; width: 150px; background: #F4F4F6; border-right: 1px solid #E3E3E8; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; }
+.dash .side span { font-size: 15px; padding: 8px 12px; border-radius: 8px; color: #5b6080; }
+.dash .side .on { background: #E2E4EC; color: #23263c; font-weight: 600; }
+.kpi { position: absolute; top: 64px; width: 210px; height: 92px; border-radius: 12px; background: #F6F7FB; padding: 12px 16px; }
+.kpi small { display: block; font-size: 14px; color: #7b809a; }
+.kpi b { display: block; margin-top: 4px; font-size: 31px; line-height: 38px; font-weight: 700; color: #23263c; font-family: "SF Rounded", sans-serif; font-variant-numeric: tabular-nums; }
+.kpi u { position: absolute; right: 14px; top: 12px; text-decoration: none; font-size: 13px; font-weight: 600; padding: 2px 8px; border-radius: 8px; }
+.kpi .up { background: #DDF3DF; color: #1E8E3E; }
+.kpi .live { background: #FDE3E0; color: #D93025; display: flex; align-items: center; gap: 5px; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: #FF3B30; }
+.dash .card { position: absolute; top: 174px; height: 346px; border-radius: 12px; box-shadow: 0 0 0 1px #E6E8F0; }
+.dash .card h4 { margin: 14px 16px; font-size: 16px; font-weight: 600; color: #23263c; }
+.dash > .bar { position: absolute; width: 34px; border-radius: 6px 6px 0 0; background: #8FC3D8; }
+.dash > .bar.hot { background: #E7756A; }
+.dash > em { position: absolute; top: 491px; width: 34px; text-align: center; font-style: normal; font-size: 13px; color: #8a8fa6; }
+.dash .row { position: absolute; left: 602px; width: 212px; white-space: nowrap; }
+.dash .row b { font-size: 16px; line-height: 22px; font-weight: 600; color: #23263c; }
+.dash .row span { font-size: 13px; line-height: 22px; color: #8a8fa6; margin-left: 8px; }
+.dash .row p { margin: 4px 0 0; font-size: 15px; line-height: 20px; color: #4a4f6a; font-family: "SF Mono X", Menlo, monospace; }
+
+/* ---------- the notes window ---------- */
+.note { left: 0; top: 0; width: 400px; height: 470px; background: #FFFDF5; }
+.note h3 { margin: 20px 24px 8px; font-size: 22px; line-height: 30px; color: #23263c; }
+.note .sw { display: flex; align-items: center; gap: 14px; padding: 9px 24px; }
+.note .sw i { width: 46px; height: 46px; border-radius: 12px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .08); }
+.note .sw b { font-size: 17px; font-weight: 600; color: #23263c; }
+.note .sw span { margin-left: auto; font-family: "SF Mono X", Menlo, monospace; font-size: 16px; color: #5b6080; }
+.note .foot { margin: 14px 24px 0; padding-top: 14px; border-top: 1px dashed #E0DCCB; font-size: 15px; color: #8a8fa6; }
+
+/* ---------- the editor that opens over the notes ---------- */
+#editor { left: 560px; top: 96px; width: 900px; height: 650px; }
+.code { padding: 18px 0; font-family: "SF Mono X", Menlo, monospace; font-size: 19px; line-height: 34px; color: #2D3250; }
+.code div { height: 34px; white-space: pre; }
+.code u { display: inline-block; width: 56px; margin-right: 22px; text-align: right; text-decoration: none; color: #B0B4C6; }
+.code b { font-weight: 500; color: #AF52DE; }
+.code s { text-decoration: none; color: #1E8E3E; }
+#ed-typed { color: #2D3250; }
+#ed-caret { display: inline-block; width: 2px; height: 23px; background: var(--accent); vertical-align: -5px; }
+
+/* ---------- chat ---------- */
+.shot-bubble { position: relative; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0, 0, 0, .1), 0 4px 12px rgba(30, 40, 70, .12); }
+.shot #msg-typing, .shot #msg-a { top: 352px; }
+.chat-input { position: relative; }
+#thumb-slot { position: absolute; left: 22px; top: 11px; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0, 0, 0, .14), 0 3px 8px rgba(30, 40, 70, .16); }
+.mini { position: relative; overflow: hidden; background: #fff; }
+.mini-inner { position: absolute; left: 0; top: 0; width: 860px; height: 540px; transform-origin: 0 0; }
+.mini .win { box-shadow: none; border-radius: 0; }
+
+/* ---------- annotations ---------- */
+#anno-slot { position: absolute; left: 120px; top: 70px; }
+.anno { position: absolute; left: 0; top: 0; width: 860px; height: 540px; pointer-events: none; }
+.anno .mos i { position: absolute; width: 12px; height: 12px; display: none; }
+.a-rect { position: absolute; border: 4px solid #FF3B30; border-radius: 3px; }
+.a-arrow { position: absolute; left: 0; top: 0; }
+.a-text { position: absolute; display: none; align-items: center; height: 28px; font-size: 21px; font-weight: 700; color: #FF3B30; white-space: nowrap; }
+.a-text em { width: 2px; height: 24px; margin-left: 1px; background: #FF3B30; }
+
+/* ---------- screenshot overlay ---------- */
+.shot #sel { left: 0; top: 0; }
+#sel-name, .shot #sel-size { position: absolute; top: -34px; background: rgba(0, 0, 0, .75); color: #fff; font-size: 15px; font-weight: 500; padding: 3px 9px; border-radius: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#sel-name { left: 0; }
+.shot #sel-size { left: auto; right: 0; }
+
+#shotbar { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; transform-origin: 100% 0; }
+.tbar { display: flex; align-items: center; background: rgba(246, 246, 248, .95); color: #1d1d1f; box-shadow: 0 0 0 1px rgba(255, 255, 255, .5) inset, 0 0 0 1px rgba(0, 0, 0, .14), 0 12px 28px rgba(0, 0, 0, .3); }
+.tbar.main { height: 44px; gap: 2px; padding: 0 6px; border-radius: 12px; }
+.tbar.opts { height: 36px; gap: 10px; padding: 0 11px; border-radius: 10px; }
+.tb { width: 34px; height: 32px; border-radius: 8px; display: grid; place-items: center; }
+.tb svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tb.on { background: var(--accent); color: #fff; }
+.tb.dim { opacity: .3; }
+.tbar .sep { flex: none; width: 1px; height: 20px; margin: 0 5px; background: rgba(0, 0, 0, .15); }
+.tbar .copy { height: 30px; margin-left: 4px; padding: 0 12px 0 9px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 14.5px; font-weight: 600; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.tbar .copy svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.og { display: flex; align-items: center; gap: 6px; }
+.cd { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18); }
+.cd.on { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18), 0 0 0 2px #f6f6f8, 0 0 0 4px var(--accent); }
+.wd { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; }
+.wd i { border-radius: 50%; background: #1d1d1f; }
+.wd.on, .pill.on { background: rgba(10, 122, 255, .22); }
+.pill { font-size: 13px; font-weight: 500; padding: 3px 9px; border-radius: 6px; white-space: nowrap; }
+
+#toast { position: absolute; right: 18px; top: 50px; display: flex; align-items: center; gap: 8px; padding: 13px 22px 13px 15px; border-radius: 16px; background: rgba(40, 40, 46, .92); color: #fff; font-size: 21px; font-weight: 600; box-shadow: 0 12px 28px rgba(0, 0, 0, .3); }
+#toast svg { width: 26px; height: 26px; }
+
+#mag { position: absolute; left: 0; top: 0; width: 126px; z-index: 15; }
+#mag .lens { position: relative; width: 126px; height: 126px; overflow: hidden; border-radius: 8px; background: #cfe2f0; box-shadow: 0 0 0 1.5px #fff, 0 0 0 3px rgba(0, 0, 0, .55), 0 10px 24px rgba(0, 0, 0, .35); }
+#mag-world { position: absolute; left: 0; top: 0; width: 1536px; height: 864px; transform-origin: 0 0; }
+#mag .grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(110, 110, 120, .32) 1px, transparent 1px), linear-gradient(90deg, rgba(110, 110, 120, .32) 1px, transparent 1px); background-size: 14px 14px; }
+#mag .mid { position: absolute; left: 56px; top: 56px; width: 14px; height: 14px; box-shadow: 0 0 0 1.5px #fff, 0 0 0 3px #111; }
+#mag .info { margin-top: 7px; padding: 5px 8px; border-radius: 8px; background: rgba(0, 0, 0, .78); color: #fff; font: 500 12.5px/17px "SF Mono X", Menlo, monospace; white-space: pre; }
+#mag .info span { display: flex; align-items: center; }
+#mag-chip { width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .65); }
+#mag-hex { font-weight: 500; }
+
+/* ---------- pinned image ---------- */
+#pin { position: absolute; left: 0; top: 0; width: 400px; height: 470px; transform-origin: 0 0; background: #DCE9F4; box-shadow: 0 0 0 1px rgba(0, 0, 0, .2), 0 16px 38px rgba(0, 0, 0, .4); }
+#pin-img { position: absolute; inset: 0; overflow: hidden; }
+#pin-img .win { box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
+#pin::after { content: ""; position: absolute; inset: -5px; border: 3px solid var(--accent); border-radius: 5px; box-shadow: 0 0 24px rgba(10, 122, 255, .75); opacity: var(--glow, 0); }
+#pin-zoom { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%) scale(var(--inv, 1)); transform-origin: 50% 100%; background: rgba(0, 0, 0, .74); color: #fff; font-size: 16px; font-weight: 600; padding: 4px 11px; border-radius: 8px; opacity: var(--badge, 0); font-variant-numeric: tabular-nums; }
+
+/* small key caps for the shortcuts pressed later in the demo */
+.hint-keys { position: absolute; left: 0; right: 0; bottom: 30px; display: flex; justify-content: center; gap: 30px; transform: scale(.46); transform-origin: 50% 100%; }

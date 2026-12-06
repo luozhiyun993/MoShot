@@ -3,6 +3,7 @@
 //   node render.mjs                     full video -> out/video.mp4, cue list -> out/cues.json
 //   node render.mjs --stills 1,5.2,12   half-size PNG stills -> out/stills/
 //   FPS=30 WORKERS=4 node render.mjs
+//   PAGE=shot.html OUT=out/shot node render.mjs     another page, into another folder
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile, rm } from 'node:fs/promises';
@@ -10,11 +11,11 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const out = path.join(here, 'out');
+const out = path.join(here, process.env.OUT || 'out');
 const FPS = Number(process.env.FPS || 60);
 const WORKERS = Number(process.env.WORKERS || 5);
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const url = pathToFileURL(path.join(here, 'index.html')).href + '#render';
+const url = pathToFileURL(path.join(here, process.env.PAGE || 'index.html')).href + '#render';
 const stillsAt = process.argv.includes('--stills') ? process.argv[process.argv.indexOf('--stills') + 1].split(',').map(Number) : null;
 
 await mkdir(out, { recursive: true });
@@ -50,8 +51,8 @@ if (stillsAt) {
 }
 
 const probe = await openPage();
-const { DUR, CUES } = await probe.evaluate(() => ({ DUR: window.MOSHOT.DUR, CUES: window.MOSHOT.CUES }));
-await writeFile(path.join(out, 'cues.json'), JSON.stringify({ duration: DUR, cues: CUES }, null, 1));
+const { DUR, CUES, STRUCTURE } = await probe.evaluate(() => ({ DUR: window.MOSHOT.DUR, CUES: window.MOSHOT.CUES, STRUCTURE: window.MOSHOT.STRUCTURE }));
+await writeFile(path.join(out, 'cues.json'), JSON.stringify({ duration: DUR, ...(STRUCTURE ? { structure: STRUCTURE } : {}), cues: CUES }, null, 1));
 
 const total = Math.round(DUR * FPS);
 const per = Math.ceil(total / WORKERS);
