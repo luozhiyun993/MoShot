@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<title>MoShot cover – scrolling screenshots and text recognition</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  /* Cover image for posts about scrolling screenshots and text recognition:
+     cover-long.html?r=4x3 (1600×1200) or ?r=3x4 (1200×1600). Its two pictures are frames of
+     long.html, which `node slides.mjs long` captures into out/slides-long/frames. */
+  html, body { background: var(--cream); }
+  #stage { width: 1600px; height: 1200px; }
+  .r3x4 #stage { width: 1200px; height: 1600px; }
+  #grain { width: 100%; height: 100%; }
+
+  .brand { position: absolute; left: 80px; top: 70px; display: flex; align-items: center; gap: 22px; }
+  .brand img { width: 104px; height: 104px; filter: drop-shadow(0 10px 16px rgba(45, 50, 80, .2)); }
+  .brand span { font-size: 76px; font-weight: 800; letter-spacing: -1.5px; }
+  .tags { position: absolute; right: 80px; top: 96px; display: flex; gap: 16px; }
+  .tags span { font-size: 28px; font-weight: 600; padding: 8px 24px; border-radius: 30px; box-shadow: 0 0 0 3.5px var(--navy); background: #fffaf0; }
+  .tags .new { background: var(--coral); color: #fff; }
+
+  h1 { position: absolute; left: 76px; top: 204px; margin: 0; font-size: 146px; line-height: 1.1; letter-spacing: -2px; white-space: nowrap; }
+  h1 em { position: relative; display: inline-block; font-style: normal; color: var(--coral); }
+  h1 svg { position: absolute; left: 0; bottom: -30px; width: 100%; height: 44px; overflow: visible; }
+  h1 svg path { fill: none; stroke: var(--sun); stroke-width: 15; stroke-linecap: round; filter: url(#crayon); }
+  .lede { position: absolute; left: 82px; top: 428px; margin: 0; font-size: 40px; line-height: 1.6; font-weight: 500; color: var(--navy2); white-space: nowrap; }
+  .lede b { color: var(--navy); font-weight: 600; }
+  kbd { display: inline-block; font-family: "SF Rounded", sans-serif; font-size: 34px; font-weight: 600; color: var(--navy); background: #fff; border-radius: 10px; padding: 0 12px; margin: 0 6px 0 0; line-height: 1.35; box-shadow: 0 0 0 2px rgba(45, 50, 80, .2), 0 5px 0 #C9CCDA; vertical-align: 3px; }
+
+  /* the scrolling screenshot under way */
+  .shot { position: absolute; left: 80px; top: 606px; width: 1010px; height: 660px; border-radius: 26px; overflow: hidden; box-shadow: 0 0 0 5px var(--navy), 0 40px 70px rgba(45, 50, 80, .28); background: #dbe9f4; }
+  .shot img { position: absolute; left: -78px; top: -84px; width: 1200px; }
+  /* the recognised text */
+  .card { position: absolute; left: 1076px; top: 664px; width: 450px; height: 600px; border-radius: 22px; overflow: hidden; transform: rotate(3deg); box-shadow: 0 0 0 5px var(--navy), 0 30px 54px rgba(45, 50, 80, .3); background: #2D3250; }
+  .card img { position: absolute; left: -103px; top: -78px; width: 1150px; }
+  .note { position: absolute; left: 1150px; top: 566px; font-family: "Hannotate SC", "Yuanti SC", sans-serif; font-weight: 700; font-size: 38px; color: var(--coral); transform: rotate(-4deg); white-space: nowrap; }
+  .arrow { position: absolute; left: 1400px; top: 600px; width: 90px; height: 70px; overflow: visible; }
+  .arrow path { fill: none; stroke: var(--coral); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; filter: url(#crayon); }
+  .points { display: none; }
+
+  /* ----- 3:4 ----- */
+  .r3x4 .tags span:not(.new) { display: none; }
+  .r3x4 h1 { top: 206px; font-size: 168px; line-height: 1.12; }
+  .r3x4 h1 span { display: block; }
+  .r3x4 .lede { top: 628px; }
+  .r3x4 .shot { top: 786px; width: 1040px; height: 548px; }
+  .r3x4 .shot img { left: -70px; top: -127px; }
+  .r3x4 .card { left: 790px; top: 1128px; width: 370px; height: 600px; }
+  .r3x4 .card img { left: -96px; top: -65px; width: 960px; }
+  .r3x4 .note, .r3x4 .arrow { display: none; }
+  .r3x4 .points { display: block; position: absolute; left: 84px; top: 1384px; margin: 0; padding: 0; list-style: none; }
+  .points li { font-size: 43px; line-height: 1; margin-bottom: 30px; display: flex; align-items: center; gap: 18px; white-space: nowrap; }
+  .points svg { width: 46px; height: 46px; flex: none; overflow: visible; }
+  .points path { fill: none; stroke: var(--coral); stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; filter: url(#crayon); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <filter id="crayon" x="-5%" y="-40%" width="110%" height="180%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="warp"/>
+        <feDisplacementMap in="SourceGraphic" in2="warp" scale="7" result="wobbly"/>
+        <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="9" result="grain"/>
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.55" result="mask"/>
+        <feComposite in="wobbly" in2="mask" operator="in"/>
+      </filter>
+      <filter id="paper">
+        <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="2"/>
+        <feColorMatrix type="matrix" values="0 0 0 0 0.18  0 0 0 0 0.16  0 0 0 0 0.25  0 0 0 0.9 -0.42"/>
+      </filter>
+    </defs>
+  </svg>
+  <svg id="grain"><rect width="100%" height="100%" filter="url(#paper)"/></svg>
+
+  <div class="brand"><img src="../MoShot/Resources/Assets.xcassets/AppIcon.appiconset/icon_1024.png" alt=""><span class="h">MoShot</span></div>
+  <div class="tags"><span class="new">新功能</span><span>免费开源</span><span>macOS 15+</span></div>
+
+  <h1 class="h"><span>截得更长，</span><em>还能认字<svg viewBox="0 0 600 44" preserveAspectRatio="none"><path d="M8 24 C130 8 280 38 420 18 S560 22 592 14"/></svg></em></h1>
+  <p class="lede"><kbd>⌃⌘S</kbd><b>长截图</b>：往下滚，整页拼成一张图<br><kbd>⌃⌘O</kbd><b>文字识别</b>：框住图里的字，直接变成文字</p>
+
+  <div class="shot"><img src="out/slides-long/frames/scroll.png" alt=""></div>
+  <div class="note">图里的字，框一下</div>
+  <svg class="arrow" viewBox="0 0 90 70"><path d="M8 6 C40 4 66 22 70 58"/><path d="M52 44 L70 60 L84 40"/></svg>
+  <div class="card"><img src="out/slides-long/frames/panel.png" alt=""></div>
+
+  <ul class="points h">
+    <li><svg viewBox="0 0 46 46"><path d="M6 25 L18 37 L40 9"/></svg>边滚边拼，不用手动接</li>
+    <li><svg viewBox="0 0 46 46"><path d="M6 25 L18 37 L40 9"/></svg>识别结果能改能复制</li>
+    <li><svg viewBox="0 0 46 46"><path d="M6 25 L18 37 L40 9"/></svg>全部在本机，不联网</li>
+  </ul>
+</div>
+<script>
+(async () => {
+  const ratio = new URLSearchParams(location.search).get('r') || '4x3';
+  document.body.className = 'r' + ratio;
+  await Promise.all([
+    document.fonts.load('700 40px "SF Rounded"'), document.fonts.load('700 40px "Yuanti SC"'),
+    document.fonts.load('700 40px "Hannotate SC"'), document.fonts.load('500 40px "PingFang SC"'),
+    ...[...document.images].map(i => i.decode().catch(() => {})),
+  ]);
+  await document.fonts.ready;
+  window.READY = true;
+})();
+</script>
+</body>
+</html>

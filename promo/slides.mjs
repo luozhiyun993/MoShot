@@ -1,15 +1,20 @@
 // Renders the 3:4 introduction images: out/slides/moshot-1.jpg … (2160×2880).
 // First it captures the demo frames they show from full.html, then it renders slides.html.
+// `node slides.mjs long` renders the set for scrolling screenshots and text recognition
+// instead, from long.html, to out/slides-long/moshot-long-1.jpg …
 import puppeteer from 'puppeteer-core';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const out = path.join(here, 'out', 'slides');
+const LONG = process.argv[2] === 'long';
+const out = path.join(here, 'out', LONG ? 'slides-long' : 'slides');
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 // Moments of full.html (seconds). The recording demo starts at 40 s.
-const FRAMES = { snap: 12.7, annotate: 23.95, chat: 30.2, pin: 39.3, record: 52.6, formats: 59.4, share: 70.2 };
+const FRAMES = LONG
+  ? { scroll: 17.2, whole: 22.2, words: 28.75, panel: 31.8, paste: 38.6 }
+  : { snap: 12.7, annotate: 23.95, chat: 30.2, pin: 39.3, record: 52.6, formats: 59.4, share: 70.2 };
 
 await mkdir(path.join(out, 'frames'), { recursive: true });
 const browser = await puppeteer.launch({
@@ -20,7 +25,7 @@ const browser = await puppeteer.launch({
 const video = await browser.newPage();
 video.on('pageerror', e => console.error('page error:', e.message));
 await video.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 2 });
-await video.goto(pathToFileURL(path.join(here, 'full.html')).href + '#render');
+await video.goto(pathToFileURL(path.join(here, LONG ? 'long.html' : 'full.html')).href + '#render');
 await video.waitForFunction('window.MOSHOT', { timeout: 30000 });
 for (const [name, t] of Object.entries(FRAMES)) {
   await video.evaluate(time => window.MOSHOT.seek(time), t);
@@ -33,10 +38,10 @@ page.on('pageerror', e => console.error('page error:', e.message));
 await page.setViewport({ width: 1080, height: 1440, deviceScaleFactor: 2 });
 let count = 1;
 for (let n = 1; n <= count; n++) {
-  await page.goto(`${pathToFileURL(path.join(here, 'slides.html')).href}?n=${n}`);
+  await page.goto(`${pathToFileURL(path.join(here, 'slides.html')).href}?n=${n}${LONG ? '&set=long' : ''}`);
   await page.waitForFunction('window.READY', { timeout: 30000 });
   count = await page.evaluate(() => window.COUNT);
-  const file = path.join(out, `moshot-${n}.jpg`);
+  const file = path.join(out, `moshot-${LONG ? 'long-' : ''}${n}.jpg`);
   await page.screenshot({ path: file, type: 'jpeg', quality: 93 });
   console.log(file);
 }

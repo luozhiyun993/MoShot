@@ -6,7 +6,9 @@
 <link rel="stylesheet" href="style.css">
 <style>
   /* 3:4 introduction images for image posts: slides.html?n=1 … 9, 1080×1440 each.
-     The pictures in them are frames of full.html that slides.mjs captures first. */
+     The pictures in them are frames of full.html that slides.mjs captures first.
+     slides.html?set=long&n=1 … is the set for scrolling screenshots and text recognition,
+     with frames of long.html. */
   html, body { background: var(--cream); }
   #stage { width: 1080px; height: 1440px; }
   #grain { width: 100%; height: 100%; }
@@ -84,7 +86,7 @@
 </div>
 <script>
   const K = t => `<kbd>${t}</kbd>`;
-  const SLIDES = [
+  const FULL = [
     { tag: 'macOS 菜单栏工具', title: ['截图和录屏', '<em>一个就够</em>'], lede: '免费、开源，所有内容只在本机处理',
       duo: [['annotate', '⌃⌘S', '截图 · 标注 · 贴图'], ['formats', '⌃⌘R', '录屏 · GIF 或 MP4']] },
     { tag: '截图', title: ['选择框', '<em>自动贴合</em>窗口'], lede: `按 ${K('⌃⌘S')}，画面先冻结，不用抢时机`, frame: 'snap',
@@ -103,19 +105,37 @@
       points: ['也可以点「复制」再粘贴', '复制的只是文件引用，不会撑大剪贴板', '一个问题，一段几秒钟的动图就说清了'] },
     { tag: '安装', title: ['免费、开源', '<em>现在就装</em>'], lede: 'macOS 15 及以上 · Apple 芯片和 Intel 都支持', install: true },
   ];
+  const LONG = [
+    { tag: 'MoShot 新功能', title: ['截得更长', '<em>还能认字</em>'], lede: '长截图和文字识别，免费、开源，全部在本机完成',
+      duo: [['scroll', '⌃⌘S', '长截图 · 边滚边拼'], ['panel', '⌃⌘O', '文字识别 · 框一下就出来']] },
+    { tag: '长截图', title: ['一页很长', '<em>边滚边拼</em>'], lede: `按 ${K('⌃⌘S')} 框选，再点「长截图」或按 ${K('S')}`, frame: 'scroll',
+      points: ['在框里往下滚，滚到哪里就拼到哪里', '框旁的预览条，显示已经拼好的末端', '滚得太快，会提醒你往回滚一点'] },
+    { tag: '长截图', title: ['回车，', '<em>整页</em>就是一张图'], lede: '直接复制到剪贴板，也可以点「保存」存成文件', frame: 'whole',
+      points: ['固定在顶部和底部的栏，只保留一份', '最长可以拼到 30000 像素', '不想要了，按 Esc 取消'] },
+    { tag: '文字识别', title: ['图里的字', '<em>框一下</em>就出来'], lede: `按 ${K('⌃⌘O')}，框住屏幕上要识别的文字`, frame: 'words',
+      points: ['图片、视频、不能选中的网页，都能框', '单击可以直接选中整个窗口', '只识别文字，不保存图片'] },
+    { tag: '文字识别', title: ['结果能改，', '<em>回车</em>就复制'], lede: '识别结果出现在选区旁的面板里', frame: 'panel',
+      points: ['识别错的字，可以直接修改', '「合并换行」把断开的行接成一段', '也可以设置成识别后直接复制'] },
+    { tag: '文字识别', title: ['粘贴出来', '<em>就是文字</em>'], lede: '用系统自带的文字识别，不联网', frame: 'paste',
+      points: ['简体中文、繁体中文、日文、韩文、英文', '截图工具栏里按 X，也能识别当前选区', '全部快捷键都可以在设置里修改'] },
+    { tag: '安装', title: ['免费、开源', '<em>现在就装</em>'], lede: 'macOS 15 及以上 · Apple 芯片和 Intel 都支持', install: true,
+      keys: `${K('⌃⌘S')} 截图和长截图　${K('⌃⌘O')} 识别文字` },
+  ];
+  const query = new URLSearchParams(location.search);
+  const [SLIDES, FRAMES] = query.get('set') === 'long' ? [LONG, 'out/slides-long/frames'] : [FULL, 'out/slides/frames'];
   const CHECK = '<svg viewBox="0 0 46 46"><path d="M6 25 L18 37 L40 9"/></svg>';
   const UNDER = '<svg viewBox="0 0 400 36" preserveAspectRatio="none"><path d="M6 20 C90 6 190 30 280 14 S370 18 394 12"/></svg>';
-  const n = Math.min(SLIDES.length, Math.max(1, Number(new URLSearchParams(location.search).get('n') || 1)));
+  const n = Math.min(SLIDES.length, Math.max(1, Number(query.get('n') || 1)));
   const s = SLIDES[n - 1];
   document.getElementById('page').textContent = `${n} / ${SLIDES.length}`;
   const title = s.title.join('<br>').replace('</em>', UNDER + '</em>');
   const middle = s.duo ? `
-    <div class="duo">${s.duo.map(([frame, key, text]) => `<figure><div class="shot"><img src="out/slides/frames/${frame}.png" alt=""></div><figcaption class="h">${K(key)}${text}</figcaption></figure>`).join('')}</div>` : s.install ? `
+    <div class="duo">${s.duo.map(([frame, key, text]) => `<figure><div class="shot"><img src="${FRAMES}/${frame}.png" alt=""></div><figcaption class="h">${K(key)}${text}</figcaption></figure>`).join('')}</div>` : s.install ? `
     <div class="cmds"><div><i>$</i>brew install --cask luozhiyun993/tap/moshot</div><div><i>$</i>xattr -dr com.apple.quarantine /Applications/MoShot.app</div></div>
-    <ol class="steps h"><li>在终端里执行上面两行</li><li>首次使用，按提示授权「录屏与系统录音」</li><li>${K('⌃⌘S')} 截图　${K('⌃⌘R')} 录屏</li></ol>
+    <ol class="steps h"><li>在终端里执行上面两行</li><li>首次使用，按提示授权「录屏与系统录音」</li><li>${s.keys || `${K('⌃⌘S')} 截图　${K('⌃⌘R')} 录屏`}</li></ol>
     <div class="badges"><span>免费</span><span>开源 · MIT</span><span>中文 / English</span></div>
     <div class="repo">github.com/luozhiyun993/MoShot</div>` : `
-    <div class="shot"><img src="out/slides/frames/${s.frame}.png" alt=""></div>
+    <div class="shot"><img src="${FRAMES}/${s.frame}.png" alt=""></div>
     <ul class="points h">${s.points.map(p => `<li>${CHECK}${p}</li>`).join('')}</ul>`;
   document.getElementById('body').innerHTML = `<span class="tag h">${s.tag}</span><h1 class="h">${title}</h1><p class="lede">${s.lede}</p>${middle}`;
   window.COUNT = SLIDES.length;
