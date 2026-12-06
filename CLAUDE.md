@@ -54,6 +54,7 @@ xcodebuild -project MoShot.xcodeproj -scheme MoShot -derivedDataPath build test
 视频是 HTML 页面加一条暂停的 GSAP 时间线，`render.mjs` 用无头 Chrome 逐帧截图，`music.py` 按页面给出的提示点合成配乐，`build.sh` 合成成片。产物在 `promo/out/`（不入库）。
 
 - `./build.sh`、`./build.sh shot`、`./build.sh full`：录屏介绍、截图介绍、两者合一的完整介绍。
+- `./build.sh long`：长截图和文字识别的介绍（`long.html`，演示在 `part-long.js`）。
 - `node slides.mjs`：一组 3:4 的介绍图，画面取自 `full.html` 的指定时刻。
 - 两段演示是可复用的模块（`part-rec.js`、`part-shot.js`，公共部分在 `lib.js`）。改它们之后，要确认三支视频都没被改坏：改动前后各渲染一批静帧逐字节比对（`node render.mjs --stills <时刻列表>`，用 `PAGE` 和 `OUT` 环境变量选页面和输出目录）。
 - 图上和文案里的功能说明要对照 README 核对，不写应用里没有的东西。

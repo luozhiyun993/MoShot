@@ -121,7 +121,7 @@ $APP --ui-settings 5        # 直接打开设置的某一页
 | `MoShot/System` | 全局快捷键、权限、开机启动 |
 | `MoShot/UI` | 选区遮罩、录制控制条、结果卡片、截图遮罩与标注工具栏、长截图的框和预览条、识别结果面板、贴图、设置、菜单栏 |
 | `MoShotTests` | 单元测试 |
-| `promo` | 介绍视频的源码：动画、配乐和渲染脚本。`promo/build.sh` 生成录屏介绍，`promo/build.sh shot` 生成截图介绍，`promo/build.sh full` 生成两者合一的完整介绍；`node promo/slides.mjs` 生成一组 3:4 的介绍图 |
+| `promo` | 介绍视频的源码：动画、配乐和渲染脚本。`promo/build.sh` 生成录屏介绍，`promo/build.sh shot` 生成截图介绍，`promo/build.sh full` 生成两者合一的完整介绍，`promo/build.sh long` 生成长截图和文字识别的介绍；`node promo/slides.mjs` 生成一组 3:4 的介绍图 |
 
 录制的界面之间不直接通信，都只向 `RecordingCoordinator` 发指令；它按 `SessionStateMachine` 的状态转移表执行。截图由平级的 `ScreenshotCoordinator` 负责，两者同一时刻只有一个在工作。
 
