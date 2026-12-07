@@ -1,0 +1,46 @@
+name: 问题反馈 / Bug report
+description: 崩溃、卡死或者行为不对 / A crash, a hang, or something that does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        在 MoShot 里点「反馈问题…」（菜单栏菜单，或「设置 → 关于」）会打开这个页面，并填好版本、系统和最近一次崩溃的摘要。
+        "Report a Problem…" in MoShot (the menu bar menu, or Settings → About) opens this page with the version, the system and the latest crash filled in.
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么 / What happened
+      description: 当时在做什么，看到了什么。 / What you were doing and what you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 怎么复现 / Steps to reproduce
+      description: 不确定也没关系，写下你记得的。 / Whatever you remember is fine.
+  - type: input
+    id: version
+    attributes:
+      label: MoShot 版本 / MoShot version
+      placeholder: 0.3.1
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: 系统与机型 / macOS and Mac model
+      placeholder: macOS 15.2 · MacBook Pro (M3)
+  - type: textarea
+    id: crash
+    attributes:
+      label: 崩溃摘要 / Crash summary
+      description: 由 MoShot 自动填写，没有崩溃就留空。 / Filled in by MoShot; leave it empty if nothing crashed.
+      render: text
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 诊断包 / Diagnostics package
+      description: |
+        把 MoShot 刚才在访达里选中的 `MoShot-Diagnostics-….zip` 拖到这里。里面是运行日志、最近的崩溃报告、机型、系统版本、显示器配置和 MoShot 的设置；不含屏幕内容、识别出的文字和窗口标题。它是普通的 zip，上传前可以解开看。
+        Drag in the `MoShot-Diagnostics-….zip` that MoShot just selected in Finder. It holds the log, recent crash reports, the Mac model, the macOS version, the display layout and MoShot's settings; no screen content, recognized text or window titles. It is an ordinary zip, so you can look inside before uploading.

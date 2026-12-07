@@ -113,6 +113,9 @@ final class ResultCardModel: ObservableObject {
         let autoCopy = settings.autoCopy
         let clipboardAtStart = NSPasteboard.general.changeCount
 
+        let started = CFAbsoluteTimeGetCurrent()
+        Log.info(.export, "exporting \(format.rawValue) from a \(master.pixelSize.width)x\(master.pixelSize.height) px, "
+            + "\(String(format: "%.1f", master.duration)) s master")
         exportTask = Task { [weak self] in
             do {
                 let result = try await ExportPipeline.run(request) { [weak self] fraction in
@@ -125,6 +128,9 @@ final class ResultCardModel: ObservableObject {
                 self.finished[format] = result
                 self.phase = .ready(result)
                 Trace.log("card ready \(result.format.label) \(result.size.width)x\(result.size.height) \(result.bytes) bytes")
+                Log.info(.export, "exported \(result.format.rawValue) \(result.size.width)x\(result.size.height) px at \(result.fps) fps, "
+                    + "\(result.bytes) bytes in \(String(format: "%.1f", CFAbsoluteTimeGetCurrent() - started)) s"
+                    + (result.downgraded ? ", stepped down" : "") + (result.overBudget ? ", over budget" : ""))
                 // Never overwrite something the user copied while the export was running.
                 if autoCopy, NSPasteboard.general.changeCount == clipboardAtStart {
                     self.didCopy = ShareService.copyFileReference(result.url)
@@ -133,6 +139,7 @@ final class ResultCardModel: ObservableObject {
             } catch is CancellationError {
                 return
             } catch {
+                Log.error(.export, "\(format.rawValue) export failed: \(Log.describe(error))")
                 guard let self, !Task.isCancelled, self.format == format else { return }
                 self.phase = .failed(error.localizedDescription)
             }

@@ -562,6 +562,23 @@
         }
       }
     },
+    "Could not create the diagnostics package": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not create the diagnostics package"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断包生成失败"
+          }
+        }
+      }
+    },
     "Could not save: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -643,6 +660,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "默认格式"
+          }
+        }
+      }
+    },
+    "Diagnostics": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断"
+          }
+        }
+      }
+    },
+    "Diagnostics package exported": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics package exported"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断包已导出"
           }
         }
       }
@@ -796,6 +847,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "全局"
+          }
+        }
+      }
+    },
+    "Export Diagnostics…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export Diagnostics…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出诊断包…"
           }
         }
       }
@@ -1310,6 +1378,23 @@
         }
       }
     },
+    "MoShot quit unexpectedly last time": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MoShot quit unexpectedly last time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MoShot 上次意外退出了"
+          }
+        }
+      }
+    },
     "MoShot records only the region you select, and everything stays on this Mac.": {
       "extractionState": "manual",
       "localizations": {
@@ -1595,6 +1680,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "不透明度"
+          }
+        }
+      }
+    },
+    "Open Log Folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Log Folder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开日志文件夹"
           }
         }
       }
@@ -2105,6 +2207,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "替换"
+          }
+        }
+      }
+    },
+    "Report a Problem…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report a Problem…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "反馈问题…"
+          }
+        }
+      }
+    },
+    "Report it with the diagnostics package attached, so it can be fixed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report it with the diagnostics package attached, so it can be fixed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "附上诊断包反馈一下，方便定位和修复。"
           }
         }
       }
@@ -2955,6 +3091,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "该快捷键已被其他应用占用。"
+          }
+        }
+      }
+    },
+    "The diagnostics package holds MoShot's log, its recent crash reports, and this Mac's model, macOS version, display layout and MoShot settings. It has no screen content, recognized text or window titles, and it only leaves this Mac when you send it yourself.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The diagnostics package holds MoShot's log, its recent crash reports, and this Mac's model, macOS version, display layout and MoShot settings. It has no screen content, recognized text or window titles, and it only leaves this Mac when you send it yourself."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断包里有 MoShot 的运行日志、最近的崩溃报告，以及这台 Mac 的机型、系统版本、显示器配置和 MoShot 的设置；不含屏幕内容、识别出的文字和窗口标题。只有你自己把它发出去，它才会离开这台 Mac。"
           }
         }
       }

@@ -121,6 +121,67 @@ enum SelfTest {
         }
     }
 
+    // MARK: - Diagnostics
+
+    static let diagnosticsArgument = "--diagnostics"
+
+    /// `--self-test --diagnostics`: builds a diagnostics package in a temporary folder from this
+    /// Mac's real log and crash reports, prints what is in it, and checks that nothing in it
+    /// names the user. The folder is removed again; add `--keep` to look at the zip.
+    static func runDiagnostics(settings: AppSettings) async -> Bool {
+        func log(_ message: String) {
+            FileHandle.standardOutput.write(Data(("[self-test] " + message + "\n").utf8))
+        }
+        let manager = FileManager.default
+        let directory = manager.temporaryDirectory.appendingPathComponent("moshot-diagnostics-\(UUID().uuidString.prefix(8))")
+        let keep = CommandLine.arguments.contains("--keep")
+        defer {
+            if !keep { try? manager.removeItem(at: directory) }
+        }
+
+        Log.info(.diagnostics, "self-test: a line for the package to carry, with a path: \(NSHomeDirectory())/Movies/MoShot")
+        let crash = DiagnosticsPackage.latestCrash()
+        let summary = DiagnosticsSummary.current(settings: settings, crash: crash)
+        let now = Date()
+        let reports = CrashReports.recent(since: now.addingTimeInterval(-DiagnosticsPackage.reportAge), limit: DiagnosticsPackage.reportLimit)
+        log("log files: \(Log.file.files.count), reports in the last 30 days: \(reports.count), latest crash: \(crash?.exception ?? "none")")
+
+        do {
+            let folder = try DiagnosticsPackage.stage(
+                summary: summary.text(now: now), logFiles: Log.file.files, reports: reports, in: directory, now: now
+            )
+            // Look for anything that names the user before the folder becomes a zip.
+            let secrets = [NSHomeDirectory(), NSUserName()].filter { $0.count > 2 }
+            var leaks = 0
+            let files = manager.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey])?
+                .compactMap { $0 as? URL }.filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true } ?? []
+            for file in files.sorted(by: { $0.path < $1.path }) {
+                let text = String(decoding: (try? Data(contentsOf: file)) ?? Data(), as: UTF8.self)
+                let found = secrets.filter { text.range(of: "(?<![A-Za-z0-9])\(NSRegularExpression.escapedPattern(for: $0))(?![A-Za-z0-9])", options: .regularExpression) != nil }
+                leaks += found.count
+                let name = file.path.components(separatedBy: folder.lastPathComponent + "/").last ?? file.lastPathComponent
+                log("  \(name): \(text.utf8.count) bytes\(found.isEmpty ? "" : " — NAMES THE USER")")
+            }
+            log("summary.txt:")
+            let written = try String(contentsOf: folder.appendingPathComponent("summary.txt"), encoding: .utf8)
+            written.split(separator: "\n", omittingEmptySubsequences: false).forEach { log("  | \($0)") }
+
+            let archive = try DiagnosticsPackage.zip(folder)
+            let size = (try? manager.attributesOfItem(atPath: archive.path))?[.size] as? Int ?? 0
+            log("zip: \(keep ? archive.path : archive.lastPathComponent), \(size) bytes")
+            let link = IssueReporter.url(version: summary.appVersion, system: summary.systemLine, crash: summary.crash)
+            log("issue link (\(link.absoluteString.count) characters): \(link.absoluteString)")
+
+            let hasLog = files.contains { $0.lastPathComponent == "moshot.log" }
+            let passed = leaks == 0 && size > 0 && hasLog && link.absoluteString.count <= IssueReporter.maxLength
+            log(passed ? "PASSED" : "FAILED: leaks \(leaks), zip \(size) bytes, log in package \(hasLog)")
+            return passed
+        } catch {
+            log("FAILED: \(error.localizedDescription)")
+            return false
+        }
+    }
+
     // MARK: - Text recognition
 
     static let textArgument = "--ocr"
@@ -468,6 +529,23 @@ enum UIDemo {
 
     /// `--ui-shot <step>`: opens the screenshot overlay and stops at the given state.
     static let screenshotArgument = "--ui-shot"
+    /// `--ui-shot crashnotice`: shows the card that follows a crash, without one having happened.
+    static let crashNoticeStep = "crashnotice"
+    /// `--ui-shot diagexport`: what "Export Diagnostics…" does, package in Finder included.
+    static let exportStep = "diagexport"
+    /// `--ui-shot diagreport`: what "Report a Problem…" does. It opens the browser.
+    static let reportStep = "diagreport"
+
+    /// `--debug-crash`: crashes two seconds after launch, the way a bug in Swift code would, so
+    /// that the system writes a real crash report. The next launch should then offer to report it.
+    static let crashArgument = "--debug-crash"
+
+    @inline(never)
+    static func crash() {
+        Log.info(.app, "crashing on purpose (\(crashArgument))")
+        let empty: [Int] = []
+        _ = empty[CommandLine.arguments.count]
+    }
 
     /// `--ui-dump <folder> [--ui-dump-after <seconds>]`: some seconds after launch, writes a picture
     /// of each of MoShot's windows and of the main display into the folder. For checking the UI

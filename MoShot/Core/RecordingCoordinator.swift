@@ -90,10 +90,12 @@ final class RecordingCoordinator {
 
     private func readyToRecord() -> Bool {
         guard PermissionManager.hasScreenRecordingAccess else {
+            Log.info(.record, "no screen recording permission; showing the guide")
             permissionGuide.show()
             return false
         }
         if let free = FileLocations.freeSpaceBytes(at: FileLocations.mastersDirectory), free < 500_000_000 {
+            Log.warning(.record, "not recording: \(free / 1_000_000) MB free")
             alert(title: L10n.lowDiskTitle, message: L10n.lowDiskBody)
             return false
         }
@@ -103,8 +105,12 @@ final class RecordingCoordinator {
     // MARK: - State machine
 
     private func send(_ event: SessionEvent) {
+        let before = machine.state
         let effects = machine.handle(event)
         Trace.log("event \(event) -> \(machine.state)")
+        if !effects.isEmpty {
+            Log.info(.record, "\(before) + \(event) -> \(machine.state)")
+        }
         for effect in effects {
             perform(effect)
         }
@@ -200,6 +206,10 @@ final class RecordingCoordinator {
             keepWindowIDs: settings.pinsInRecordings ? windowsToKeep() : []
         )
 
+        Log.info(.record, "capture \(request.pixelSize.width)x\(request.pixelSize.height) px at \(selection.scale)x for \(recordingFormat.rawValue), "
+            + "cursor \(request.showsCursor), system audio \(request.capturesSystemAudio), microphone \(request.capturesMicrophone), "
+            + "kept windows \(request.keepWindowIDs.count)")
+
         let engine = CaptureEngine(request: request) { [weak self] error in
             Task { @MainActor in self?.streamStopped(error) }
         }
@@ -256,7 +266,7 @@ final class RecordingCoordinator {
                 try await prepareTask.value
                 try await engine.beginWriting()
             } catch {
-                self?.fail(error.localizedDescription)
+                self?.fail(error)
                 throw error
             }
             guard let self, self.machine.state == .recording else { return }
@@ -284,11 +294,13 @@ final class RecordingCoordinator {
                 try await beginTask?.value
                 let master = try await engine.finish(id: id, pointSize: selection.rect.size)
                 Trace.log("master \(master.pixelSize.width)x\(master.pixelSize.height) \(String(format: "%.1f", master.duration))s")
+                Log.info(.record, "master \(master.pixelSize.width)x\(master.pixelSize.height) px, "
+                    + "\(String(format: "%.1f", master.duration)) s, audio \(master.hasAudio)")
                 self?.finishedMaster = master
                 self?.send(.masterFinalized)
             } catch {
                 await engine.cancel()
-                self?.fail(error.localizedDescription)
+                self?.fail(error)
             }
         }
     }
@@ -316,18 +328,25 @@ final class RecordingCoordinator {
 
     /// The system ended the stream: the display went away, or the user stopped it from the menu bar.
     private func streamStopped(_ error: Error) {
+        Log.warning(.capture, "the system stopped the stream while \(machine.state): \(Log.describe(error))")
         switch machine.state {
         case .recording:
             // Keep what was recorded so far.
             send(.stop)
         case .countdown:
-            fail(error.localizedDescription)
+            fail(error)
         default:
             break
         }
     }
 
-    private func fail(_ message: String) {
+    private func fail(_ error: Error) {
+        fail(Log.describe(error), shown: error.localizedDescription)
+    }
+
+    private func fail(_ message: String, shown: String? = nil) {
+        Log.error(.record, "failed while \(machine.state): \(message)")
+        let message = shown ?? message
         failureMessage = message
         send(.captureFailed)
     }

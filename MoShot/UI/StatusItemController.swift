@@ -20,6 +20,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         var closeAllPins: () -> Void
         var openRecordingsFolder: () -> Void
         var openScreenshotsFolder: () -> Void
+        var reportProblem: () -> Void
         var openSettings: () -> Void
         /// How many pictures are pinned, whether they are hidden, and whether one can be brought back.
         var pinState: () -> (count: Int, hidden: Bool, canRestore: Bool)
@@ -133,6 +134,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(item(L10n.openScreenshotsFolder, #selector(openScreenshotsFolder)))
         menu.addItem(item(L10n.openRecordingsFolder, #selector(openRecordingsFolder)))
         menu.addItem(.separator())
+        menu.addItem(item(L10n.reportProblem, #selector(reportProblem)))
         let settingsItem = item(L10n.settingsMenu, #selector(openSettings))
         settingsItem.keyEquivalent = ","
         menu.addItem(settingsItem)
@@ -159,5 +161,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     @objc private func closeAllPins() { actions.closeAllPins() }
     @objc private func openRecordingsFolder() { actions.openRecordingsFolder() }
     @objc private func openScreenshotsFolder() { actions.openScreenshotsFolder() }
+    @objc private func reportProblem() { actions.reportProblem() }
     @objc private func openSettings() { actions.openSettings() }
 }

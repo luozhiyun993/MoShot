@@ -34,6 +34,14 @@ https://github.com/user-attachments/assets/c8626d36-2fd9-40f0-9f4c-ef578ea73195
 - 识别结果出现在选区旁的面板里，可以修改、合并换行，回车复制；也可以在设置里改成识别后直接复制
 - 识别用系统自带的文字识别，支持简体中文、繁体中文、日文、韩文和英文，不联网
 
+反馈问题（0.3.1 新增）：
+
+- MoShot 把自己在做什么记在本地日志里，只记操作和参数，不记屏幕内容、识别出的文字和窗口标题
+- 「设置 → 关于」里的「导出诊断包」把日志、最近的崩溃报告和运行环境打成一个 zip，用户名和主目录路径会被替换掉
+- 菜单栏菜单里的「反馈问题」生成诊断包，并打开一个已经填好版本、系统和崩溃摘要的 GitHub issue 页面，把 zip 拖进去就能提交
+- 崩溃后再次启动，屏幕角落会提示一次，点一下就能反馈
+- MoShot 自己不上传任何东西，诊断包只有你发出去才会离开这台 Mac
+
 ## 安装
 
 ```sh
@@ -46,6 +54,24 @@ Homebrew 7 及以上只加载受信任的第三方 tap，如果上面的命令�
 MoShot 是临时签名、未经公证的应用，所以 macOS 会拦截首次启动，第二条命令用来放行。也可以从 [Releases](https://github.com/luozhiyun993/MoShot/releases) 下载 zip，解压后拖进「应用程序」。
 
 第一次按下快捷键时，MoShot 会引导你在「系统设置 → 隐私与安全性 → 录屏与系统录音」里授权，授权后需要重启一次应用。因为是临时签名，每次升级后这项授权要重新给一次。
+
+## 反馈问题
+
+遇到崩溃、卡死或者行为不对，在菜单栏菜单里点「反馈问题…」（「设置 → 关于」里也有）。MoShot 会做两件事：
+
+1. 生成诊断包 `MoShot-Diagnostics-<时间>.zip`，并在访达里选中它。
+2. 打开 GitHub 的新建 issue 页面，版本、系统和最近一次崩溃的摘要已经填好。
+
+把 zip 拖进 issue 的附件框，写一句当时在做什么，提交即可。没有 GitHub 账号的话，用「导出诊断包…」拿到 zip，通过别的方式发过来。
+
+诊断包里有 MoShot 的运行日志、最近 30 天内的崩溃报告（最多 5 份），以及机型、系统版本、显示器配置、权限状态和 MoShot 的设置。它不含屏幕内容、识别出的文字、剪贴板内容和窗口标题，主目录路径、用户名和电脑名会被替换掉。它是普通的 zip，发之前可以解开看。
+
+如果 MoShot 根本打不开，可以手动取这两处的文件：
+
+```sh
+open ~/Library/Logs/MoShot                 # 运行日志 moshot.log
+open ~/Library/Logs/DiagnosticReports      # 系统的崩溃报告，名字以 MoShot 开头的 .ips 文件
+```
 
 ## 从源码构建
 
@@ -80,13 +106,22 @@ scripts/build-app.sh
 
 生成通用二进制（arm64 和 x86_64）、临时签名的 `dist/MoShot-<版本>.zip`，并打印它的 SHA-256。版本号取自 `project.yml` 里的 `MARKETING_VERSION`。
 
+同时生成 `dist/MoShot-<版本>.dSYM.zip`：应用本体不带调试符号，崩溃报告里 MoShot 自己的调用栈只有地址，要靠这份 dSYM 还原成函数名和行号。它只对同一次构建出来的应用有效，每个 Release 都附带一份。
+
+```sh
+scripts/symbolicate.sh MoShot-2026-12-07-153002.ips   # 诊断包里的崩溃报告
+scripts/symbolicate.sh summary.txt                    # 或 issue 里贴的崩溃摘要
+```
+
+默认使用 `dist/` 里与报告版本对应的 dSYM，也可以在后面跟一个 dSYM 或它的 zip。
+
 ## 测试
 
 ```sh
 xcodebuild -project MoShot.xcodeproj -scheme MoShot -derivedDataPath build test
 ```
 
-单元测试覆盖会话状态机、尺寸与布局计算、GIF 编码器（用系统解码器逐像素核对）、导出管线，以及截图部分的标注模型与撤销、出图、快捷键表、窗口识别、贴图吸附、长截图的拼接（用合成的长页面逐行核对）和识别结果的排版。
+单元测试覆盖会话状态机、尺寸与布局计算、GIF 编码器（用系统解码器逐像素核对）、导出管线，以及截图部分的标注模型与撤销、出图、快捷键表、窗口识别、贴图吸附、长截图的拼接（用合成的长页面逐行核对）和识别结果的排版，以及日志的轮转、诊断包的脱敏、崩溃报告摘要的解析和 issue 链接的拼接。
 
 调试版另有几个不经过界面的检查入口，需要从一个已有屏幕录制权限的终端里直接运行二进制：
 
@@ -96,10 +131,15 @@ $APP --self-test            # 录 3 秒屏幕，导出 GIF 和 MP4，打印结�
 $APP --self-test --audio    # 同上，并录系统声音
 $APP --self-test --ocr      # 画一张中英混排的图，识别后和原文比对
 $APP --self-test --scroll   # 打开一个自动滚动的长页面，拼成长截图后和整页逐行比对；加 --window 只采集这个窗口
+$APP --self-test --diagnostics  # 用本机真实的日志和崩溃报告生成诊断包，列出内容，检查里面没有用户名和主目录路径
 $APP --ui-demo              # 自动走一遍 框选 → 倒计时 → 录制 → 结果卡片
 $APP --ui-trace             # 正常运行，并把界面事件打印到标准输出
 $APP --ui-shot annotate     # 打开截图遮罩并停在某一步：hover、select、annotate、pin、pinrec、
-                            # ocr、ocrpanel、ocrtool、scrollidle、scroll、scrollsave
+                            # ocr、ocrpanel、ocrtool、scrollidle、scroll、scrollsave、
+                            # crashnotice（意外退出后的卡片）、diagexport（导出诊断包）、
+                            # diagreport（反馈问题，会打开浏览器）
+$APP --debug-crash          # 启动两秒后故意崩溃，让系统生成一份真实的崩溃报告；
+                            # 再启动一次，应当出现「上次意外退出了」的卡片
 $APP --ui-settings 5        # 直接打开设置的某一页
 ```
 
@@ -112,15 +152,17 @@ $APP --ui-settings 5        # 直接打开设置的某一页
 | 目录 | 内容 |
 | --- | --- |
 | `MoShot/App` | 入口、应用代理、自检 |
-| `MoShot/Core` | 数据模型、设置、会话状态机、总协调器、文案 |
+| `MoShot/Core` | 数据模型、设置、会话状态机、总协调器、文案、运行日志 |
+| `MoShot/Diagnostics` | 查找和解析系统的崩溃报告、诊断包的汇总与脱敏、issue 链接、意外退出的检测 |
 | `MoShot/Capture` | ScreenCaptureKit 采集与母带写入、长截图的逐帧采集 |
 | `MoShot/Screenshot` | 抓取静帧、识别鼠标下的窗口、放大镜取样、长截图拼接、文字识别 |
 | `MoShot/Annotation` | 标注模型与撤销、渲染器、图片导出 |
 | `MoShot/Export` | GIF 编码器（量化、LZW、帧差分）、视频转码、导出管线 |
 | `MoShot/Share` | 剪贴板、保存、文件位置 |
 | `MoShot/System` | 全局快捷键、权限、开机启动 |
-| `MoShot/UI` | 选区遮罩、录制控制条、结果卡片、截图遮罩与标注工具栏、长截图的框和预览条、识别结果面板、贴图、设置、菜单栏 |
+| `MoShot/UI` | 选区遮罩、录制控制条、结果卡片、截图遮罩与标注工具栏、长截图的框和预览条、识别结果面板、贴图、设置、菜单栏、意外退出后的提示卡片 |
 | `MoShotTests` | 单元测试 |
+| `scripts` | 打包脚本 `build-app.sh`、崩溃报告的符号还原 `symbolicate.sh` |
 | `promo` | 介绍视频的源码：动画、配乐和渲染脚本。`promo/build.sh` 生成录屏介绍，`promo/build.sh shot` 生成截图介绍，`promo/build.sh full` 生成两者合一的完整介绍，`promo/build.sh long` 生成长截图和文字识别的介绍；`node promo/slides.mjs` 生成一组 3:4 的介绍图（加 `long` 生成长截图和文字识别那一组），`node promo/cover.mjs` 生成封面 |
 
 录制的界面之间不直接通信，都只向 `RecordingCoordinator` 发指令；它按 `SessionStateMachine` 的状态转移表执行。截图由平级的 `ScreenshotCoordinator` 负责，两者同一时刻只有一个在工作。
@@ -131,4 +173,4 @@ $APP --ui-settings 5        # 直接打开设置的某一页
 
 ## 状态
 
-当前发布的是 0.3.0：在 0.1.0 的录屏和 0.2.0 的截图、标注、贴图之外，新增了长截图和文字识别。录屏的暂停与继续、裁剪与调速、历史记录、点击高亮，以及截图的界面元素识别等在后续版本。
+当前发布的是 0.3.1：在 0.3.0 的基础上新增了运行日志、诊断包和问题反馈入口，功能上没有其他变化。录屏的暂停与继续、裁剪与调速、历史记录、点击高亮，以及截图的界面元素识别等在后续版本。

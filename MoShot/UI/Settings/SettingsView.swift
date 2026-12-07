@@ -12,6 +12,7 @@ struct SettingsView: View {
     /// Suspends the global shortcuts while a new one is being typed.
     var setShortcutCaptureActive: (Bool) -> Void
     var pinAppearanceChanged: () -> Void
+    var diagnostics: DiagnosticsActions
 
     /// Which tab is showing: 0 General, 1 Recording, 2 Output, 3 Shortcuts, 4 About, 5 Screenshot.
     @State var tab = 0
@@ -36,7 +37,7 @@ struct SettingsView: View {
             )
             .tabItem { Label(L10n.tabShortcuts, systemImage: "keyboard") }
             .tag(3)
-            AboutPane()
+            AboutPane(diagnostics: diagnostics)
                 .tabItem { Label(L10n.tabAbout, systemImage: "info.circle") }
                 .tag(4)
         }
@@ -424,7 +425,15 @@ private struct ShortcutsPane: View {
     }
 }
 
+/// What the buttons under "Diagnostics" do.
+struct DiagnosticsActions {
+    var reportProblem: () -> Void
+    var exportPackage: () -> Void
+    var openLogFolder: () -> Void
+}
+
 private struct AboutPane: View {
+    var diagnostics: DiagnosticsActions
     @State private var screenRecording = PermissionManager.hasScreenRecordingAccess
     @State private var microphone = PermissionManager.microphoneStatus
 
@@ -461,6 +470,18 @@ private struct AboutPane: View {
                     action: microphone == .notDetermined ? L10n.requestAccess : L10n.openSystemSettings,
                     open: microphoneAction
                 )
+            }
+            Section {
+                HStack {
+                    Button(L10n.reportProblem, action: diagnostics.reportProblem)
+                    Button(L10n.exportDiagnostics, action: diagnostics.exportPackage)
+                    Spacer(minLength: 0)
+                    Button(L10n.openLogFolder, action: diagnostics.openLogFolder)
+                }
+            } header: {
+                Text(L10n.diagnostics)
+            } footer: {
+                Text(L10n.diagnosticsNote)
             }
         }
         .formStyle(.grouped)

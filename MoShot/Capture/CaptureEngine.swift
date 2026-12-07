@@ -92,7 +92,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
         } catch where request.capturesSystemAudio {
             // System audio can fail to start, for example while another app holds it. A silent
             // recording is more useful than no recording, so try once more without it.
-            NSLog("MoShot: system audio could not start (\(error.localizedDescription)); recording without it")
+            Log.warning(.capture, "system audio could not start (\(Log.describe(error))); recording without it")
             stream = try await startStream(filter: filter, systemAudio: false)
             try await onQueue { self.systemAudioDropped = true }
         }

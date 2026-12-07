@@ -19,6 +19,17 @@ enum PermissionManager {
         AVCaptureDevice.authorizationStatus(for: .audio)
     }
 
+    /// The microphone permission in a word, for the log.
+    static var microphoneStatusName: String {
+        switch microphoneStatus {
+        case .authorized: "allowed"
+        case .denied: "denied"
+        case .restricted: "restricted"
+        case .notDetermined: "not asked"
+        @unknown default: "unknown"
+        }
+    }
+
     static func requestMicrophoneAccess() async -> Bool {
         switch microphoneStatus {
         case .authorized: true
@@ -70,7 +81,7 @@ enum LaunchAtLogin {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            NSLog("MoShot: launch at login change failed: \(error.localizedDescription)")
+            Log.error(.system, "launch at login could not be turned \(enabled ? "on" : "off"): \(error.localizedDescription)")
         }
         return isEnabled
     }

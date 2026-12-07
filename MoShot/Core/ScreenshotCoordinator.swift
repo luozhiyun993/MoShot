@@ -57,6 +57,7 @@ final class ScreenshotCoordinator {
     private func start(_ mode: ScreenshotOverlayController.Mode) {
         guard !isActive, !isRecordingBusy() else { return }
         guard PermissionManager.hasScreenRecordingAccess else {
+            Log.info(.shot, "no screen recording permission; showing the guide")
             (mode == .text ? textPermissionGuide : permissionGuide).show()
             return
         }
@@ -72,7 +73,7 @@ final class ScreenshotCoordinator {
                 let snapshots = try await ScreenSnapshot.capture(targets, keepingWindows: keep)
                 self?.present(snapshots, detector: detector, mode: mode, started: started)
             } catch {
-                NSLog("MoShot: screenshot failed: \(error.localizedDescription)")
+                Log.error(.shot, "could not take the still picture: \(Log.describe(error))")
                 self?.isCapturing = false
                 self?.alert(title: L10n.screenshotFailed, message: error.localizedDescription)
             }
@@ -89,6 +90,8 @@ final class ScreenshotCoordinator {
         isCapturing = false
         overlay.present(snapshots)
         Trace.log("screenshot overlay up after \(Int((CFAbsoluteTimeGetCurrent() - started) * 1000)) ms")
+        let sizes = snapshots.map { "\($0.image.width)x\($0.image.height)" }.joined(separator: ", ")
+        Log.info(.shot, "overlay up for \(mode) after \(Int((CFAbsoluteTimeGetCurrent() - started) * 1000)) ms; displays \(sizes) px")
     }
 
     /// Pins the picture on the clipboard at the pointer.
@@ -100,6 +103,9 @@ final class ScreenshotCoordinator {
     }
 
     func dismiss() {
+        if overlay != nil {
+            Log.info(.shot, "overlay closed")
+        }
         recognition?.cancel()
         recognition = nil
         overlay?.close()
@@ -109,6 +115,7 @@ final class ScreenshotCoordinator {
     // MARK: - Output
 
     private func handle(_ output: ScreenshotOverlayController.Output, _ capture: ScreenshotCapture) {
+        Log.info(.shot, "output \(output) of \(capture.native.image.width)x\(capture.native.image.height) px at \(capture.native.scale)x")
         switch output {
         case .copy:
             copy(capture)
@@ -147,9 +154,17 @@ final class ScreenshotCoordinator {
         let language = settings.textLanguage
         let started = CFAbsoluteTimeGetCurrent()
         recognition = Task { [weak self] in
-            let text = try? await TextRecognizer.recognize(image, language: language)
+            var text: String?
+            do {
+                text = try await TextRecognizer.recognize(image, language: language)
+            } catch {
+                Log.error(.text, "recognition failed: \(Log.describe(error))")
+            }
             guard !Task.isCancelled, let self else { return }
             Trace.log("text recognised in \(Int((CFAbsoluteTimeGetCurrent() - started) * 1000)) ms")
+            // How much was found, never what it says.
+            Log.info(.text, "\(language.rawValue): \(text.map(TextLayout.characterCount) ?? 0) characters "
+                + "from \(image.width)x\(image.height) px in \(Int((CFAbsoluteTimeGetCurrent() - started) * 1000)) ms")
             self.recognition = nil
             self.finishRecognition(text, selection: capture.screenRect)
         }
@@ -190,6 +205,7 @@ final class ScreenshotCoordinator {
                 directory: settings.screenshotDirectory, baseName: FileLocations.baseName(for: Date())
             )
         } catch {
+            Log.error(.shot, "could not save: \(Log.describe(error))")
             overlay?.flash(L10n.saveFailed(error.localizedDescription))
             return nil
         }
@@ -207,6 +223,7 @@ final class ScreenshotCoordinator {
             dismiss()
             present(savedAt: url, shot: capture.output, alsoCopied: false)
         } catch {
+            Log.error(.shot, "could not save as: \(Log.describe(error))")
             overlay?.setHidden(false)
             overlay?.flash(L10n.saveFailed(error.localizedDescription))
         }
@@ -248,6 +265,8 @@ final class ScreenshotCoordinator {
         /// The region as it was when the screen was frozen, in case not one frame arrives.
         let fallback: RenderedScreenshot
         var isFinishing = false
+        /// The last state that went into the log.
+        var loggedState: ScrollCaptureUpdate.State?
 
         init(engine: ScrollCaptureEngine, hud: ScrollCaptureHUDController, scale: CGFloat, fallback: RenderedScreenshot) {
             self.engine = engine
@@ -305,17 +324,18 @@ final class ScreenshotCoordinator {
         }
         if !hasReturn || !hasEscape {
             // The buttons under the frame still work.
-            NSLog("MoShot: Return or Esc could not be taken for the scrolling screenshot")
+            Log.warning(.scroll, "Return (\(hasReturn)) or Esc (\(hasEscape)) could not be taken as a hot key")
         }
         Trace.log("scroll keys: return \(hasReturn), escape \(hasEscape)")
         Trace.log("scrolling screenshot of \(request.pixelWidth)x\(request.pixelHeight) px started")
+        Log.info(.scroll, "started: \(request.pixelWidth)x\(request.pixelHeight) px at \(scale)x")
 
         Task { [weak self] in
             do {
                 try await engine.start()
             } catch {
                 guard let self, self.scroll === session else { return }
-                NSLog("MoShot: scrolling screenshot failed: \(error.localizedDescription)")
+                Log.error(.scroll, "could not start: \(Log.describe(error))")
                 self.endScrollCapture(session)
                 ToastController.shared.show(L10n.screenshotFailed, systemImage: "exclamationmark.triangle.fill", warning: true)
             }
@@ -324,12 +344,16 @@ final class ScreenshotCoordinator {
 
     private func scrollUpdated(_ update: ScrollCaptureUpdate) {
         guard let session = scroll, !session.isFinishing else { return }
+        if session.loggedState != update.state {
+            session.loggedState = update.state
+            Log.info(.scroll, "\(update.state) at \(update.height) px")
+        }
         session.hud.apply(update, scale: session.scale)
     }
 
     private func scrollStopped(_ error: Error) {
         guard let session = scroll, !session.isFinishing else { return }
-        NSLog("MoShot: scrolling screenshot stopped: \(error.localizedDescription)")
+        Log.error(.scroll, "the system stopped the stream: \(Log.describe(error))")
         endScrollCapture(session)
         ToastController.shared.show(L10n.screenshotFailed, systemImage: "exclamationmark.triangle.fill", warning: true)
     }
@@ -345,6 +369,7 @@ final class ScreenshotCoordinator {
 
     func cancelScrollCapture() {
         guard let session = scroll, !session.isFinishing else { return }
+        Log.info(.scroll, "cancelled")
         endScrollCapture(session)
         Task { await session.engine.cancel() }
     }
@@ -352,6 +377,7 @@ final class ScreenshotCoordinator {
     func finishScrollCapture(_ output: ScrollOutput) {
         guard let session = scroll, !session.isFinishing else { return }
         session.isFinishing = true
+        Log.info(.scroll, "finishing with \(output)")
         HotkeyManager.shared.unregister(.scrollFinish)
         HotkeyManager.shared.unregister(.scrollCancel)
         session.hud.showFinishing()
@@ -392,6 +418,8 @@ final class ScreenshotCoordinator {
     private func deliver(_ result: ScrollResult, copies: Bool, session: ScrollSession) {
         endScrollCapture(session)
         Trace.log("scrolling screenshot finished: \(result.shot.image.width)x\(result.shot.image.height) px")
+        Log.info(.scroll, "finished: \(result.shot.image.width)x\(result.shot.image.height) px"
+            + (result.saveError.map { ", could not save: \($0)" } ?? ""))
         var copied = false
         if let png = result.png {
             NSPasteboard.general.clearContents()

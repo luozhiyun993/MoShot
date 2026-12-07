@@ -234,6 +234,17 @@ enum L10n {
     static var scrollTooFast: String { tr("Scrolling too fast — scroll back a little") }
     static var scrollFull: String { tr("Maximum length reached") }
 
+    // Diagnostics
+    static var diagnostics: String { tr("Diagnostics") }
+    static var reportProblem: String { tr("Report a Problem…") }
+    static var exportDiagnostics: String { tr("Export Diagnostics…") }
+    static var openLogFolder: String { tr("Open Log Folder") }
+    static var diagnosticsNote: String { tr("The diagnostics package holds MoShot's log, its recent crash reports, and this Mac's model, macOS version, display layout and MoShot settings. It has no screen content, recognized text or window titles, and it only leaves this Mac when you send it yourself.") }
+    static var diagnosticsExported: String { tr("Diagnostics package exported") }
+    static var diagnosticsFailed: String { tr("Could not create the diagnostics package") }
+    static var crashNoticeTitle: String { tr("MoShot quit unexpectedly last time") }
+    static var crashNoticeBody: String { tr("Report it with the diagnostics package attached, so it can be fixed.") }
+
     // Formats with arguments
     static func seconds(_ value: Int) -> String {
         String(format: tr("%lld s"), value)

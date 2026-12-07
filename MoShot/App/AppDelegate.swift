@@ -25,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pins: PinManager?
     private var statusItem: StatusItemController?
     private var settingsWindow: SettingsWindowController?
+    private var diagnostics: DiagnosticsController?
+    private var observers: [NSObjectProtocol] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Hosted unit tests launch the app; stay out of their way.
@@ -34,7 +36,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if arguments.contains(Self.selfTestArgument) {
             Task {
                 let passed: Bool
-                if arguments.contains(SelfTest.textArgument) {
+                if arguments.contains(SelfTest.diagnosticsArgument) {
+                    passed = await SelfTest.runDiagnostics(settings: settings)
+                } else if arguments.contains(SelfTest.textArgument) {
                     passed = await SelfTest.runTextRecognition()
                 } else if arguments.contains(SelfTest.scrollArgument) {
                     passed = await SelfTest.runScrollCapture()
@@ -46,7 +50,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
+        // From here on a run that stops without `applicationWillTerminate` counts as a crash.
+        let previousStart = RunMarker.standard.begin()
+        logLaunch()
         housekeeping()
+
+        let diagnostics = DiagnosticsController(settings: settings)
+        self.diagnostics = diagnostics
 
         let coordinator = RecordingCoordinator(settings: settings)
         self.coordinator = coordinator
@@ -58,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         screenshots.isRecordingBusy = { [weak coordinator] in (coordinator?.state ?? .idle) != .idle }
         screenshots.occupiedCorner = { [weak coordinator] in coordinator?.resultCardFrame }
         coordinator.windowsToKeep = { [weak pins] in pins?.windowIDs ?? [] }
+        diagnostics.occupiedCorner = { [weak coordinator] in coordinator?.resultCardFrame }
 
         let settingsWindow = SettingsWindowController { [settings, weak self] in
             SettingsView(
@@ -66,6 +77,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 reloadGlobalShortcuts: { self?.registerGlobalShortcuts() ?? [] },
                 setShortcutCaptureActive: { active in self?.setShortcutCaptureActive(active) },
                 pinAppearanceChanged: { self?.pins?.refreshAppearance() },
+                diagnostics: DiagnosticsActions(
+                    reportProblem: { self?.diagnostics?.reportProblem() },
+                    exportPackage: { self?.diagnostics?.exportPackage() },
+                    openLogFolder: { self?.diagnostics?.openLogFolder() }
+                ),
                 tab: Self.initialSettingsTab
             )
         }
@@ -91,12 +107,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 closeAllPins: { [weak pins] in pins?.closeAll() },
                 openRecordingsFolder: { [settings] in ShareService.openFolder(settings.saveDirectory) },
                 openScreenshotsFolder: { [settings] in ShareService.openFolder(settings.screenshotDirectory) },
+                reportProblem: { [weak diagnostics] in diagnostics?.reportProblem() },
                 openSettings: { settingsWindow.show() },
                 pinState: { [weak pins] in (pins?.count ?? 0, pins?.isHidden ?? false, pins?.canRestore ?? false) }
             )
         )
         self.statusItem = statusItem
-        pins.onChange = { [weak statusItem, weak coordinator] in
+        pins.onChange = { [weak statusItem, weak coordinator, weak pins] in
+            Log.info(.pin, "pins: \(pins?.count ?? 0)\(pins?.isHidden == true ? ", hidden" : "")")
             statusItem?.refreshIcon()
             coordinator?.keptWindowsChanged()
         }
@@ -111,7 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         for action in registerGlobalShortcuts() {
             let keys = settings.combo(for: action)?.displayString ?? ""
-            NSLog("MoShot: could not register the shortcut \(keys); another app may be using it")
+            Log.warning(.system, "could not register the shortcut \(keys) for \(action); another app may be using it")
         }
         // The first look at the window list in a new process is slow; do it before it matters.
         _ = TargetDetector.current(keeping: [], pinName: "")
@@ -121,6 +139,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Loading the text model is the slow part of the first recognition.
             await TextRecognizer.warmUp(language: textLanguage)
         }
+
+        diagnostics.checkPreviousRun(startedAt: previousStart)
 
         if arguments.contains(Self.startSelectionArgument) {
             coordinator.startRegionSelection()
@@ -145,13 +165,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         if let step = UIDemo.screenshotStep {
-            UIDemo.runScreenshot(step, with: screenshots, pins: pins) { UIDemo.run(with: coordinator) }
+            if step == UIDemo.crashNoticeStep {
+                diagnostics.showNotice()
+            } else if step == UIDemo.exportStep {
+                diagnostics.exportPackage()
+            } else if step == UIDemo.reportStep {
+                diagnostics.reportProblem()
+            } else {
+                UIDemo.runScreenshot(step, with: screenshots, pins: pins) { UIDemo.run(with: coordinator) }
+            }
+        }
+        if arguments.contains(UIDemo.crashArgument) {
+            // A moment into the run, like a real crash: the marker is written and the log has begun.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { UIDemo.crash() }
         }
         #endif
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        // Only a run that got as far as writing the marker has one to remove.
+        guard diagnostics != nil else { return }
+        Log.info(.app, "quit")
+        RunMarker.standard.end()
+    }
+
+    // MARK: - Log
+
+    /// The first lines of a run: what is running, on what, and with which permissions.
+    private func logLaunch() {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info["CFBundleVersion"] as? String ?? "?"
+        Log.info(.app, "launched MoShot \(version) (\(build)) on \(SystemInfo.osVersion), \(SystemInfo.string("hw.model"))")
+        Log.info(.app, "screen recording \(PermissionManager.hasScreenRecordingAccess ? "allowed" : "not allowed"), "
+            + "microphone \(PermissionManager.microphoneStatusName)")
+        logDisplays()
+
+        observers.append(NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.logDisplays() }
+        })
+        let workspace = NSWorkspace.shared.notificationCenter
+        observers.append(workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in
+            Log.info(.system, "going to sleep")
+        })
+        observers.append(workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            Log.info(.system, "woke up")
+        })
+    }
+
+    private func logDisplays() {
+        let displays = NSScreen.screens.map { screen in
+            "\(Int(screen.frame.width))x\(Int(screen.frame.height))@\(screen.backingScaleFactor)x"
+        }
+        Log.info(.system, "displays: \(displays.joined(separator: ", "))")
     }
 
     // MARK: - Global shortcuts
@@ -229,6 +301,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task.detached(priority: .utility) {
             FileLocations.removeFiles(in: FileLocations.mastersDirectory, olderThan: retention)
             FileLocations.removeFiles(in: FileLocations.scratchExportsDirectory, olderThan: 1)
+            FileLocations.removeFiles(in: DiagnosticsPackage.directory, olderThan: 7)
         }
     }
 }
