@@ -6,6 +6,8 @@
 <link rel="stylesheet" href="style.css">
 <style>
   /* 3:4 introduction images for image posts: slides.html?n=1 … 9, 1080×1440 each.
+     Add &xhs=1 for Xiaohongshu, which limits posts that point to other platforms: that version
+     leaves out the repository address.
      The pictures in them are frames of full.html that slides.mjs captures first.
      slides.html?set=long&n=1 … is the set for scrolling screenshots and text recognition,
      with frames of long.html. */
@@ -43,6 +45,10 @@
   .badges { margin-top: 70px; justify-content: flex-start; }
   .badges span { font-size: 31px; padding: 10px 28px; }
   .repo { margin-top: 60px; font-size: 42px; }
+  .xhs .cmds { margin-top: 70px; }
+  .xhs .steps { margin-top: 96px; }
+  .xhs .steps li { margin-bottom: 56px; }
+  .xhs .badges { margin-top: 96px; }
 
   /* the cover: one picture of each half */
   .duo { position: relative; margin-top: 52px; height: 790px; }
@@ -123,6 +129,8 @@
   ];
   const query = new URLSearchParams(location.search);
   const [SLIDES, FRAMES] = query.get('set') === 'long' ? [LONG, 'out/slides-long/frames'] : [FULL, 'out/slides/frames'];
+  const XHS = query.has('xhs');
+  document.body.classList.toggle('xhs', XHS);
   const CHECK = '<svg viewBox="0 0 46 46"><path d="M6 25 L18 37 L40 9"/></svg>';
   const UNDER = '<svg viewBox="0 0 400 36" preserveAspectRatio="none"><path d="M6 20 C90 6 190 30 280 14 S370 18 394 12"/></svg>';
   const n = Math.min(SLIDES.length, Math.max(1, Number(query.get('n') || 1)));
@@ -134,11 +142,12 @@
     <div class="cmds"><div><i>$</i>brew install --cask luozhiyun993/tap/moshot</div><div><i>$</i>xattr -dr com.apple.quarantine /Applications/MoShot.app</div></div>
     <ol class="steps h"><li>在终端里执行上面两行</li><li>首次使用，按提示授权「录屏与系统录音」</li><li>${s.keys || `${K('⌃⌘S')} 截图　${K('⌃⌘R')} 录屏`}</li></ol>
     <div class="badges"><span>免费</span><span>开源 · MIT</span><span>中文 / English</span></div>
-    <div class="repo">github.com/luozhiyun993/MoShot</div>` : `
+    ${XHS ? '' : '<div class="repo">github.com/luozhiyun993/MoShot</div>'}` : `
     <div class="shot"><img src="${FRAMES}/${s.frame}.png" alt=""></div>
     <ul class="points h">${s.points.map(p => `<li>${CHECK}${p}</li>`).join('')}</ul>`;
   document.getElementById('body').innerHTML = `<span class="tag h">${s.tag}</span><h1 class="h">${title}</h1><p class="lede">${s.lede}</p>${middle}`;
   window.COUNT = SLIDES.length;
+  window.TEXT = document.getElementById('stage').innerText;
   Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode().catch(() => {}))]).then(() => { window.READY = true; });
 </script>
 </body>

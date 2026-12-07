@@ -59,3 +59,4 @@ xcodebuild -project MoShot.xcodeproj -scheme MoShot -derivedDataPath build test
 - `node cover.mjs`、`node cover.mjs long`：4:3 和 3:4 的封面。后者用 `slides.mjs long` 截下的画面，要先跑它。
 - 两段演示是可复用的模块（`part-rec.js`、`part-shot.js`，公共部分在 `lib.js`）。改它们之后，要确认三支视频都没被改坏：改动前后各渲染一批静帧逐字节比对（`node render.mjs --stills <时刻列表>`，用 `PAGE` 和 `OUT` 环境变量选页面和输出目录）。
 - 图上和文案里的功能说明要对照 README 核对，不写应用里没有的东西。
+- 小红书会给推荐站外平台的笔记限流：发小红书的标题、正文和图片上都不能出现 GitHub 等平台名、网址或仓库地址。图用 `node slides.mjs [long] --xhs` 生成（去掉仓库地址，产物在 `out/slides-xhs/`、`out/slides-long-xhs/`）。整套流程（出图、写文案、检查、存草稿不发布）在 `.claude/skills/xhs-draft/` 这个 skill 里；它只放在本机，不入库。
