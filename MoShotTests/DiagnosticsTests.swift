@@ -222,6 +222,14 @@ private func temporaryDirectory() -> URL {
         // If the new copy then crashes, the run after it is told.
         #expect(marker.begin(pid: 300, now: start.addingTimeInterval(90), isRunning: { _ in false }) == start.addingTimeInterval(5))
     }
+
+    @Test func releaseAndDevelopmentBuildsBothCountAsMoShot() {
+        #expect(RunMarker.isMoShot(bundleIdentifier: "io.github.luozhiyun993.moshot"))
+        #expect(RunMarker.isMoShot(bundleIdentifier: "io.github.luozhiyun993.moshot.debug"))
+        #expect(!RunMarker.isMoShot(bundleIdentifier: "io.github.luozhiyun993.moshot.tests"))
+        #expect(!RunMarker.isMoShot(bundleIdentifier: "com.apple.Safari"))
+        #expect(!RunMarker.isMoShot(bundleIdentifier: nil))
+    }
 }
 
 @Suite struct DiagnosticsPackageTests {

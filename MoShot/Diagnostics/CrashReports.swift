@@ -175,7 +175,13 @@ struct RunMarker {
     }
 
     static func isMoShot(_ pid: Int32) -> Bool {
-        guard let application = NSRunningApplication(processIdentifier: pid) else { return false }
-        return application.bundleIdentifier == Bundle.main.bundleIdentifier && !application.isTerminated
+        guard let application = NSRunningApplication(processIdentifier: pid), !application.isTerminated else { return false }
+        return isMoShot(bundleIdentifier: application.bundleIdentifier)
+    }
+
+    /// Release and development builds have different identifiers but share this marker.
+    static func isMoShot(bundleIdentifier: String?) -> Bool {
+        let release = "io.github.luozhiyun993.moshot"
+        return bundleIdentifier == release || bundleIdentifier == release + ".debug"
     }
 }

@@ -22,7 +22,7 @@ targets:
     info:
       path: MoShot/Info.plist
       properties:
-        CFBundleDisplayName: MoShot
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
@@ -36,12 +36,18 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.luozhiyun993.moshot
         PRODUCT_NAME: MoShot
+        APP_DISPLAY_NAME: MoShot
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_EMIT_LOC_STRINGS: NO
       configs:
         # Hosted unit tests cannot be injected into an ad-hoc signed hardened app.
         Debug:
           ENABLE_HARDENED_RUNTIME: NO
+          # macOS keeps the Screen Recording permission per bundle identifier, tied to one ad-hoc
+          # build. A separate identifier keeps development builds from invalidating the permission
+          # of the installed release.
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.luozhiyun993.moshot.debug
+          APP_DISPLAY_NAME: MoShot Debug
         Release:
           ENABLE_HARDENED_RUNTIME: YES
   MoShotTests:
