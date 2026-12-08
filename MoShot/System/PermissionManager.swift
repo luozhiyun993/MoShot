@@ -5,8 +5,56 @@ import ServiceManagement
 
 @MainActor
 enum PermissionManager {
+    private static let hadScreenRecordingAccessKey = "hadScreenRecordingAccess"
+    private static var didResetScreenRecordingEntry = false
+
     static var hasScreenRecordingAccess: Bool {
-        CGPreflightScreenCaptureAccess()
+        let granted = CGPreflightScreenCaptureAccess()
+        // Remembered so that losing the permission later can be told apart from never having had it.
+        if granted, !UserDefaults.standard.bool(forKey: hadScreenRecordingAccessKey) {
+            UserDefaults.standard.set(true, forKey: hadScreenRecordingAccessKey)
+        }
+        return granted
+    }
+
+    /// MoShot had the permission once and no longer has it. With an ad-hoc signature this is what an
+    /// update does: macOS ties the permission to one build, while System Settings keeps showing the
+    /// old switch turned on, so turning it on again changes nothing.
+    static var screenRecordingAccessWasLost: Bool {
+        !hasScreenRecordingAccess && UserDefaults.standard.bool(forKey: hadScreenRecordingAccessKey)
+    }
+
+    /// Clears MoShot's entry in the Screen Recording list, asks again and opens System Settings, so
+    /// that the system records the build that is running now.
+    ///
+    /// Only the first call in a process clears the entry. A permission granted after that is only
+    /// seen by a new process, and a second reset would throw it away.
+    static func renewScreenRecordingAccess() async {
+        if !didResetScreenRecordingEntry {
+            didResetScreenRecordingEntry = true
+            let cleared = await resetScreenRecordingEntry()
+            Log.info(.system, "screen recording entry \(cleared ? "cleared" : "could not be cleared"); asking again")
+        }
+        requestScreenRecordingAccess()
+        openScreenRecordingSettings()
+    }
+
+    private static func resetScreenRecordingEntry() async -> Bool {
+        guard let identifier = Bundle.main.bundleIdentifier else { return false }
+        return await Task.detached {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+            process.arguments = ["reset", "ScreenCapture", identifier]
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            do {
+                try process.run()
+            } catch {
+                return false
+            }
+            process.waitUntilExit()
+            return process.terminationStatus == 0
+        }.value
     }
 
     /// Shows the system prompt the first time and adds MoShot to the list in System Settings.
