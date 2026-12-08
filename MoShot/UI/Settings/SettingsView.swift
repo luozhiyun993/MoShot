@@ -435,6 +435,7 @@ struct DiagnosticsActions {
 private struct AboutPane: View {
     var diagnostics: DiagnosticsActions
     @State private var screenRecording = PermissionManager.hasScreenRecordingAccess
+    @State private var screenRecordingLost = PermissionManager.screenRecordingAccessWasLost
     @State private var microphone = PermissionManager.microphoneStatus
 
     private var version: String {
@@ -456,7 +457,14 @@ private struct AboutPane: View {
                 }
             }
             Section(L10n.permissions) {
-                permissionRow(L10n.screenRecordingPermission, granted: screenRecording, action: L10n.openSystemSettings) {
+                permissionRow(
+                    L10n.screenRecordingPermission, granted: screenRecording,
+                    action: screenRecordingLost ? L10n.renewPermission : L10n.openSystemSettings
+                ) {
+                    if PermissionManager.screenRecordingAccessWasLost {
+                        Task { await PermissionManager.renewScreenRecordingAccess() }
+                        return
+                    }
                     if !PermissionManager.hasScreenRecordingAccess {
                         // An app is only listed in System Settings once it has asked.
                         PermissionManager.requestScreenRecordingAccess()
@@ -494,6 +502,7 @@ private struct AboutPane: View {
 
     private func refresh() {
         screenRecording = PermissionManager.hasScreenRecordingAccess
+        screenRecordingLost = PermissionManager.screenRecordingAccessWasLost
         microphone = PermissionManager.microphoneStatus
     }
 

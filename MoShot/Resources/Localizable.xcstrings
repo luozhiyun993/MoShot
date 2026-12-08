@@ -52,6 +52,23 @@
         }
       }
     },
+    "1. Click Renew Permission: MoShot clears its old entry and asks again\n2. Allow MoShot in the prompt or in System Settings\n3. Restart MoShot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. Click Renew Permission: MoShot clears its old entry and asks again\n2. Allow MoShot in the prompt or in System Settings\n3. Restart MoShot"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. 点「重新授权」，MoShot 会清掉旧的授权记录并重新申请\n2. 在弹出的提示或系统设置里允许 MoShot\n3. 重新启动 MoShot"
+          }
+        }
+      }
+    },
     "1. Open System Settings → Privacy & Security → Screen & System Audio Recording\n2. Turn on MoShot\n3. Restart MoShot": {
       "extractionState": "manual",
       "localizations": {
@@ -167,6 +184,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "已授权"
+          }
+        }
+      }
+    },
+    "Already turned on but still asked?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already turned on but still asked?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开关已经打开，还是提示没有权限？"
           }
         }
       }
@@ -1361,6 +1395,23 @@
         }
       }
     },
+    "MoShot needs Screen Recording permission again": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MoShot needs Screen Recording permission again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MoShot 需要重新获得屏幕录制权限"
+          }
+        }
+      }
+    },
     "MoShot needs at least 500 MB of free space to record.": {
       "extractionState": "manual",
       "localizations": {
@@ -2190,6 +2241,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "重做"
+          }
+        }
+      }
+    },
+    "Renew Permission": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renew Permission"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新授权"
           }
         }
       }
@@ -3244,6 +3312,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "缩放"
+          }
+        }
+      }
+    },
+    "macOS ties the permission to one build of MoShot. After an update it stops working, even though the switch in System Settings stays on, and turning the switch off and on again does not help.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS ties the permission to one build of MoShot. After an update it stops working, even though the switch in System Settings stays on, and turning the switch off and on again does not help."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 把屏幕录制权限绑定在 MoShot 的某一个版本上。更新之后，系统设置里的开关虽然还开着，权限却已经失效，来回拨开关也没用。"
           }
         }
       }

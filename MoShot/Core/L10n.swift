@@ -116,6 +116,11 @@ enum L10n {
     static var permissionTitle: String { tr("MoShot needs Screen Recording permission") }
     static var permissionBody: String { tr("MoShot records only the region you select, and everything stays on this Mac.") }
     static var permissionSteps: String { tr("1. Open System Settings → Privacy & Security → Screen & System Audio Recording\n2. Turn on MoShot\n3. Restart MoShot") }
+    static var permissionLostTitle: String { tr("MoShot needs Screen Recording permission again") }
+    static var permissionLostBody: String { tr("macOS ties the permission to one build of MoShot. After an update it stops working, even though the switch in System Settings stays on, and turning the switch off and on again does not help.") }
+    static var permissionLostSteps: String { tr("1. Click Renew Permission: MoShot clears its old entry and asks again\n2. Allow MoShot in the prompt or in System Settings\n3. Restart MoShot") }
+    static var permissionStuckHint: String { tr("Already turned on but still asked?") }
+    static var renewPermission: String { tr("Renew Permission") }
     static var restartMoShot: String { tr("Restart MoShot") }
     static var later: String { tr("Later") }
 

@@ -48,6 +48,10 @@ final class PermissionGuideController {
     func show() {
         if window == nil {
             let view = PermissionGuideView(
+                accessWasLost: PermissionManager.screenRecordingAccessWasLost,
+                onRenew: {
+                    Task { await PermissionManager.renewScreenRecordingAccess() }
+                },
                 onOpenSettings: {
                     PermissionManager.requestScreenRecordingAccess()
                     PermissionManager.openScreenRecordingSettings()
@@ -73,6 +77,9 @@ final class PermissionGuideController {
 }
 
 struct PermissionGuideView: View {
+    /// MoShot had the permission before, so the old entry in System Settings is what stands in the way.
+    var accessWasLost: Bool
+    var onRenew: () -> Void
     var onOpenSettings: () -> Void
     var onRestart: () -> Void
     var onLater: () -> Void
@@ -83,22 +90,38 @@ struct PermissionGuideView: View {
                 Image(systemName: "rectangle.dashed.badge.record")
                     .font(.system(size: 34))
                     .foregroundStyle(.red)
-                Text(L10n.permissionTitle)
+                Text(accessWasLost ? L10n.permissionLostTitle : L10n.permissionTitle)
                     .font(.title3.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(L10n.permissionBody)
+            Text(accessWasLost ? L10n.permissionLostBody : L10n.permissionBody)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(L10n.permissionSteps)
+            Text(accessWasLost ? L10n.permissionLostSteps : L10n.permissionSteps)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            if !accessWasLost {
+                // MoShot cannot see the stale entry, so the way out is offered to everyone.
+                HStack(spacing: 4) {
+                    Text(L10n.permissionStuckHint)
+                        .foregroundStyle(.secondary)
+                    Button(L10n.renewPermission, action: onRenew)
+                        .buttonStyle(.link)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
                 Button(L10n.later, action: onLater)
                 Spacer()
                 Button(L10n.restartMoShot, action: onRestart)
-                Button(L10n.openSystemSettings, action: onOpenSettings)
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(.defaultAction)
+                if accessWasLost {
+                    Button(L10n.renewPermission, action: onRenew)
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.defaultAction)
+                } else {
+                    Button(L10n.openSystemSettings, action: onOpenSettings)
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.defaultAction)
+                }
             }
         }
         .padding(20)
