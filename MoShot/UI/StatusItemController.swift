@@ -67,7 +67,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         button.imagePosition = .imageLeading
         button.attributedTitle = NSAttributedString(
             string: " " + RecordingHUDModel.clock(elapsed),
-            attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)]
+            attributes: Fonts.attributes(Fonts.monospacedDigits(ofSize: 12, weight: .medium))
         )
     }
 

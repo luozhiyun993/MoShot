@@ -118,9 +118,9 @@ final class SelectionView: NSView {
 
     private func badgeAttributes(monospacedDigits: Bool) -> [NSAttributedString.Key: Any] {
         let font = monospacedDigits
-            ? NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-            : NSFont.systemFont(ofSize: 12, weight: .medium)
-        return [.font: font, .foregroundColor: NSColor.white]
+            ? Fonts.monospacedDigits(ofSize: 12, weight: .medium)
+            : Fonts.system(ofSize: 12, weight: .medium)
+        return Fonts.attributes(font, color: .white)
     }
 
     private func badgeSize(_ text: String, monospacedDigits: Bool) -> CGSize {

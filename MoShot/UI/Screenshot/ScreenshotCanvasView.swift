@@ -281,7 +281,7 @@ final class ScreenshotCanvasView: NSView {
     }
 
     private func badgeAttributes() -> [NSAttributedString.Key: Any] {
-        [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.white]
+        Fonts.attributes(Fonts.monospacedDigits(ofSize: 12, weight: .medium), color: .white)
     }
 
     private func drawBadge(_ text: String, at origin: CGPoint) {
@@ -353,10 +353,7 @@ final class ScreenshotCanvasView: NSView {
         context.addPath(CGPath(roundedRect: frame.insetBy(dx: 0.5, dy: 0.5), cornerWidth: 8, cornerHeight: 8, transform: nil))
         context.strokePath()
 
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .medium),
-            .foregroundColor: NSColor.white,
-        ]
+        let attributes = Fonts.attributes(Fonts.monospaced(ofSize: 11, weight: .medium), color: .white)
         let position = "\(Int(point.x)), \(Int(point.y))" as NSString
         let color = sample.colorText(hex: controller.showsHexColor) as NSString
         position.draw(at: CGPoint(x: frame.minX + 8, y: grid.maxY + 4), withAttributes: attributes)

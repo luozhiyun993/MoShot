@@ -27,7 +27,7 @@ final class TextResultPanelController {
 
     static let widthRange: ClosedRange<CGFloat> = 360...520
     static let maximumTextHeight: CGFloat = 360
-    static let font = NSFont.systemFont(ofSize: 13)
+    static var font: NSFont? { Fonts.system(ofSize: 13) }
 
     private let settings: AppSettings
     private var panel: NSPanel?
@@ -116,7 +116,7 @@ final class TextResultPanelController {
 
     /// As wide as the longest line needs, within limits, and as tall as the text until it must scroll.
     static func textAreaSize(for text: String) -> CGSize {
-        let attributes: [NSAttributedString.Key: Any] = [.font: font]
+        let attributes = Fonts.attributes(font)
         let padding = ResultTextView.inset * 2 + 4
         let longest = text.components(separatedBy: .newlines)
             .map { ($0 as NSString).size(withAttributes: attributes).width }

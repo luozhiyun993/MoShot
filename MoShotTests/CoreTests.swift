@@ -318,3 +318,72 @@ import Testing
         #expect(largest < 4_096)
     }
 }
+
+@Suite struct FontsTests {
+    /// What a font lookup that AppKit declares non-optional hands back when it fails: a nil that
+    /// the type says cannot be there.
+    @inline(never) private static func missingFont() -> NSFont {
+        unsafeBitCast(0, to: NSFont.self)
+    }
+
+    @Test func aNilFromANonOptionalLookupIsSeenAndSkipped() {
+        let menlo = NSFont(name: "Menlo", size: 11)
+        let font = Fonts.firstAvailable("test", size: 11, [{ Self.missingFont() }, { menlo }, { NSFont.systemFont(ofSize: 11) }])
+        #expect(menlo != nil)
+        #expect(font == menlo)
+    }
+
+    @Test func textStillDrawsWhenEveryLookupFails() {
+        let font = Fonts.firstAvailable("test", size: 11, [{ Self.missingFont() }, { nil }])
+        #expect(font == nil)
+        let attributes = Fonts.attributes(font, color: .white)
+        #expect(attributes[.font] == nil)
+        #expect(attributes.count == 1)
+        // The crash was Core Text throwing while it laid out a line with a nil font among the attributes.
+        #expect(("1234, 567" as NSString).size(withAttributes: attributes).width > 0)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: "1234, 567", attributes: attributes))
+        #expect(CTLineGetGlyphCount(line) == 9)
+    }
+
+    @Test func attributesHoldOnlyWhatIsThere() {
+        let font = NSFont.systemFont(ofSize: 12)
+        let full = Fonts.attributes(font, color: .white)
+        #expect(full[.font] as? NSFont == font)
+        #expect(full[.foregroundColor] as? NSColor == .white)
+        #expect(Fonts.attributes(font).count == 1)
+        #expect(Fonts.attributes(nil).isEmpty)
+    }
+
+    @Test func systemLookupsGiveTheFontsAppKitGives() {
+        #expect(Fonts.monospaced(ofSize: 11, weight: .medium) == NSFont.monospacedSystemFont(ofSize: 11, weight: .medium))
+        #expect(Fonts.monospacedDigits(ofSize: 12, weight: .medium) == NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium))
+        #expect(Fonts.system(ofSize: 13) == NSFont.systemFont(ofSize: 13))
+        #expect(Fonts.system(ofSize: 14, weight: .semibold) == NSFont.systemFont(ofSize: 14, weight: .semibold))
+    }
+
+    @Test func aRepeatedFailureIsLoggedEveryPowerOfTen() {
+        var tally = FailureTally()
+        let logged = (1...1000).compactMap { _ in tally.failed("monospaced", fallback: "Menlo-Regular") }
+        #expect(logged == [1, 10, 100, 1000])
+    }
+
+    @Test func aChangedFallbackIsLoggedAtOnce() {
+        var tally = FailureTally()
+        #expect(tally.failed("monospaced", fallback: "Menlo-Regular") == 1)
+        #expect(tally.failed("monospaced", fallback: "Menlo-Regular") == nil)
+        #expect(tally.failed("monospaced", fallback: "Helvetica") == 3)
+        #expect(tally.failed("monospaced", fallback: "Helvetica") == nil)
+        // Lookups of different kinds are counted apart.
+        #expect(tally.failed("system", fallback: "Helvetica") == 1)
+    }
+
+    @Test func recoveryReportsTheFailuresOnce() {
+        var tally = FailureTally()
+        #expect(tally.recovered("monospaced") == nil)
+        _ = tally.failed("monospaced", fallback: "Menlo-Regular")
+        _ = tally.failed("monospaced", fallback: "Menlo-Regular")
+        #expect(tally.recovered("monospaced") == 2)
+        #expect(tally.recovered("monospaced") == nil)
+        #expect(tally.failed("monospaced", fallback: "Menlo-Regular") == 1)
+    }
+}

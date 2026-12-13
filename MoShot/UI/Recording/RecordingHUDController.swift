@@ -154,10 +154,7 @@ final class RecordingFrameView: NSView {
         context.fillEllipse(in: circle)
 
         let text = "\(countdown)" as NSString
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: side * 0.55, weight: .semibold),
-            .foregroundColor: NSColor.white,
-        ]
+        let attributes = Fonts.attributes(Fonts.monospacedDigits(ofSize: side * 0.55, weight: .semibold), color: .white)
         let size = text.size(withAttributes: attributes)
         text.draw(
             at: CGPoint(x: circle.midX - size.width / 2, y: circle.midY - size.height / 2),

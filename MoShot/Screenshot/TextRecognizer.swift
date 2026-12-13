@@ -157,7 +157,7 @@ enum TextRecognizer {
         context.fill(CGRect(x: 0, y: 0, width: 320, height: 64))
         let line = CTLineCreateWithAttributedString(NSAttributedString(
             string: "MoShot 文字识别",
-            attributes: [.font: NSFont.systemFont(ofSize: 28), .foregroundColor: NSColor.black]
+            attributes: Fonts.attributes(Fonts.system(ofSize: 28), color: .black)
         ))
         context.textPosition = CGPoint(x: 12, y: 20)
         CTLineDraw(line, context)

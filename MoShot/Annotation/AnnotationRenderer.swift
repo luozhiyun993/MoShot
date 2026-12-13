@@ -158,8 +158,8 @@ enum AnnotationRenderer {
 
     // MARK: - Text
 
-    static func font(for style: AnnotationStyle) -> NSFont {
-        .systemFont(ofSize: style.fontSize, weight: .semibold)
+    static func font(for style: AnnotationStyle) -> NSFont? {
+        Fonts.system(ofSize: style.fontSize, weight: .semibold)
     }
 
     static func textColor(for style: AnnotationStyle) -> NSColor {
@@ -170,7 +170,7 @@ enum AnnotationRenderer {
     }
 
     static func textAttributes(for style: AnnotationStyle) -> [NSAttributedString.Key: Any] {
-        [.font: font(for: style), .foregroundColor: textColor(for: style)]
+        Fonts.attributes(font(for: style), color: textColor(for: style))
     }
 
     static func textSize(_ text: String, style: AnnotationStyle) -> CGSize {
@@ -218,10 +218,10 @@ enum AnnotationRenderer {
         context.setLineWidth(1.5)
         context.strokeEllipse(in: circle.insetBy(dx: 0.75, dy: 0.75))
 
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: radius * 1.1, weight: .bold),
-            .foregroundColor: item.style.color.prefersDarkText ? NSColor(white: 0.1, alpha: 1) : NSColor.white,
-        ]
+        let attributes = Fonts.attributes(
+            Fonts.monospacedDigits(ofSize: radius * 1.1, weight: .bold),
+            color: item.style.color.prefersDarkText ? NSColor(white: 0.1, alpha: 1) : .white
+        )
         let label = "\(item.number)" as NSString
         let size = label.size(withAttributes: attributes)
         withAppKitContext(context) {

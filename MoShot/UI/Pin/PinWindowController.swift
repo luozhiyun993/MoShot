@@ -270,10 +270,7 @@ final class PinView: NSView {
         }
 
         if let badge {
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
-                .foregroundColor: NSColor.white,
-            ]
+            let attributes = Fonts.attributes(Fonts.monospacedDigits(ofSize: 12, weight: .semibold), color: .white)
             let size = (badge as NSString).size(withAttributes: attributes)
             let frame = CGRect(
                 x: rect.midX - size.width / 2 - 8, y: rect.midY - size.height / 2 - 4,
