@@ -46,6 +46,9 @@ final class UpdateController: ObservableObject {
     /// The user is waiting for the answer of that request.
     private var checkIsManual = false
     private var installTask: Task<Void, Never>?
+    /// The row says where the app went after an update that could not be undone. Only a check
+    /// the user asks for takes that away.
+    private var showsStrandedApp = false
     private var firstTimer: Timer?
     private var timer: Timer?
     private var subscription: AnyCancellable?
@@ -142,6 +145,7 @@ final class UpdateController: ObservableObject {
             notice = nil
             state = .checking
             checkIsManual = true
+            showsStrandedApp = false
         }
         // A request that is already on its way answers this one too.
         guard !isChecking else { return }
@@ -164,7 +168,8 @@ final class UpdateController: ObservableObject {
         // An installation that began while the answer was on its way keeps the row.
         let rowIsFree = switch state {
         case .downloading, .installing: false
-        case .idle, .checking, .upToDate, .available, .failed: true
+        case .failed: manual || !showsStrandedApp
+        case .idle, .checking, .upToDate, .available: true
         }
         switch result {
         case .success(let latest):
@@ -244,13 +249,12 @@ final class UpdateController: ObservableObject {
                 self.state = .available(release)
             } catch let error as UpdateError {
                 Log.error(.update, "update failed: \(error.logText)")
-                if case .stranded = error {
-                    // The folder holds the only copy of the app: it stays.
-                    self.forget(staging)
+                if case .stranded(let path) = error {
+                    self.strand(URL(fileURLWithPath: path), staging: staging, release: release)
                 } else {
                     self.discard(staging)
+                    self.state = .failed(error.message(version: release.version), release)
                 }
-                self.state = .failed(error.message(version: release.version), release)
             } catch {
                 Log.error(.update, "update failed: \(Log.describe(error))")
                 self.discard(staging)
@@ -313,17 +317,29 @@ final class UpdateController: ObservableObject {
 
     private func replacementDidNotStart(_ reason: String, release: ReleaseInfo, backup: URL, staging: URL) {
         Log.error(.update, "the new version did not start: \(reason); putting the previous one back")
-        let failure: UpdateError
         if UpdateInstaller.restore(current: bundle, backup: backup, in: staging) {
             discard(staging)
-            failure = .cannotLaunch(reason)
+            state = .failed(UpdateError.cannotLaunch(reason).message(version: release.version), release)
         } else {
-            // The folder holds the only good copy of the app: it stays.
-            forget(staging)
-            failure = .stranded(backup.path)
-            Log.error(.update, failure.logText)
+            strand(backup, staging: staging, release: release)
         }
+    }
+
+    /// The previous app could not be put back where it was. It leaves the temporary folder for
+    /// one the system does not empty, and the user is shown where it is.
+    private func strand(_ backup: URL, staging: URL?, release: ReleaseInfo) {
+        let kept = UpdateInstaller.keep(backup, in: FileLocations.applicationSupport.appendingPathComponent("Previous Version", isDirectory: true))
+        if kept == backup {
+            // Still in the folder of the update, which therefore stays.
+            forget(staging)
+        } else {
+            discard(staging)
+        }
+        let failure = UpdateError.stranded(kept.path)
+        Log.error(.update, failure.logText)
+        showsStrandedApp = true
         state = .failed(failure.message(version: release.version), release)
+        NSWorkspace.shared.activateFileViewerSelecting([kept])
     }
 
     /// Call early in a launch: if this run follows an update, says so in the log, and once the
@@ -338,14 +354,19 @@ final class UpdateController: ObservableObject {
         }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(8))
-            let removed = await Task.detached(priority: .utility) { UpdateInstaller.removeStagingFolder(at: folder) }.value
-            if !removed {
-                Log.info(.update, "nothing left to remove from the update")
-            } else {
+            let (removed, left) = await Task.detached(priority: .utility) {
+                (UpdateInstaller.removeStagingFolder(at: folder), UpdateInstaller.isStagingFolder(folder))
+            }.value
+            if removed {
                 Log.info(.update, previous != nil ? "removed the previous version" : "removed what an unfinished update left behind")
+            } else if left {
+                Log.warning(.update, "could not remove what the update left behind; the next launch tries again")
+            } else {
+                Log.info(.update, "nothing left to remove from the update")
             }
-            // Only now: a quit before this point leaves the folder to the next launch.
-            if defaults.string(forKey: Key.stagingFolder) == folder {
+            // Only now: a quit before this point leaves the folder to the next launch, and so
+            // does a folder that would not go.
+            if !left, defaults.string(forKey: Key.stagingFolder) == folder {
                 defaults.removeObject(forKey: Key.stagingFolder)
             }
         }

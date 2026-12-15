@@ -175,12 +175,19 @@ enum UpdateInstaller {
         process.arguments = ["-x", "-k", zip.path, target.path]
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
+        let finished = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in finished.signal() }
         do {
             try process.run()
         } catch {
             throw .invalidPackage("ditto did not start: \(error.localizedDescription)")
         }
-        process.waitUntilExit()
+        // A few megabytes take a moment. Without a limit, a ditto that hangs would leave the
+        // row on "Installing…" with no way out.
+        guard finished.wait(timeout: .now() + unpackLimit) == .success else {
+            process.terminate()
+            throw .invalidPackage("ditto did not finish in \(Int(unpackLimit)) s")
+        }
         guard process.terminationStatus == 0 else {
             throw .invalidPackage("ditto ended with \(process.terminationStatus)")
         }
@@ -191,6 +198,8 @@ enum UpdateInstaller {
         }
         return app
     }
+
+    private static let unpackLimit: TimeInterval = 120
 
     /// Checks that the unpacked app is the MoShot that was announced and that its signature holds.
     static func verify(_ app: URL, bundleIdentifier: String, version: AppVersion) throws(UpdateError) {
@@ -223,8 +232,9 @@ enum UpdateInstaller {
     /// - Returns: where the replaced app now is.
     /// - Throws: `.stranded` when the replaced app could not be put back; it is then still in `folder`,
     ///   which must not be removed.
+    /// - Parameter inOneStep: false only in tests, to take the way of a volume that cannot exchange.
     @discardableResult
-    static func swap(current: URL, new: URL, in folder: URL) throws(UpdateError) -> URL {
+    static func swap(current: URL, new: URL, in folder: URL, inOneStep: Bool = true) throws(UpdateError) -> URL {
         let manager = FileManager.default
         let backup = folder.appendingPathComponent("old", isDirectory: true).appendingPathComponent(current.lastPathComponent)
         do {
@@ -232,7 +242,7 @@ enum UpdateInstaller {
         } catch {
             throw .cannotReplace(error.localizedDescription)
         }
-        if exchange(new, current) {
+        if inOneStep, exchange(new, current) {
             // The replaced app is now where the new one was.
             return (try? manager.moveItem(at: new, to: backup)) != nil ? backup : new
         }
@@ -259,11 +269,11 @@ enum UpdateInstaller {
     /// - Returns: false when the replaced app could not be put back. It is then still at `backup`,
     ///   and `folder` must not be removed.
     @discardableResult
-    static func restore(current: URL, backup: URL, in folder: URL) -> Bool {
+    static func restore(current: URL, backup: URL, in folder: URL, inOneStep: Bool = true) -> Bool {
         let manager = FileManager.default
         let rejected = folder.appendingPathComponent("rejected", isDirectory: true).appendingPathComponent(current.lastPathComponent)
         try? manager.createDirectory(at: rejected.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if exchange(backup, current) {
+        if inOneStep, exchange(backup, current) {
             try? manager.moveItem(at: backup, to: rejected)
             return true
         }
@@ -283,17 +293,47 @@ enum UpdateInstaller {
         renamex_np(first.path, second.path, UInt32(RENAME_SWAP)) == 0
     }
 
-    /// Removes what an update left behind. Only a folder this code made is removed: the path comes
-    /// from the preferences, and nothing else there is to be trusted with a deletion.
-    @discardableResult
-    static func removeStagingFolder(at path: String) -> Bool {
+    /// Moves an app that could not be put back out of the temporary folder, which the system
+    /// empties sooner or later, into `directory`.
+    /// - Returns: where the app now is: in `directory`, or still at `backup` if it could not be moved.
+    static func keep(_ backup: URL, in directory: URL) -> URL {
+        let manager = FileManager.default
+        let kept = directory.appendingPathComponent(backup.lastPathComponent)
+        do {
+            try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+            if manager.fileExists(atPath: kept.path) {
+                try manager.removeItem(at: kept)
+            }
+            try manager.moveItem(at: backup, to: kept)
+            return kept
+        } catch {
+            return backup
+        }
+    }
+
+    /// Whether `path` is a folder `removeStagingFolder` removes: named like the ones this code
+    /// makes, and with nothing in it that this code does not put there. The path comes from the
+    /// preferences, and nothing else there is to be trusted with a deletion.
+    static func isStagingFolder(_ path: String) -> Bool {
         let folder = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
         guard folder.lastPathComponent.hasPrefix(stagingPrefix),
-              UUID(uuidString: String(folder.lastPathComponent.dropFirst(stagingPrefix.count))) != nil
+              UUID(uuidString: String(folder.lastPathComponent.dropFirst(stagingPrefix.count))) != nil,
+              let contents = try? FileManager.default.contentsOfDirectory(atPath: folder.path)
         else { return false }
+        return Set(contents).isSubset(of: stagingContents)
+    }
+
+    private static let stagingContents: Set<String> = ["download.zip", "new", "old", "rejected", ".DS_Store"]
+
+    /// Removes what an update left behind, if it is a folder this code made.
+    /// - Returns: true when there was such a folder and it is gone now.
+    @discardableResult
+    static func removeStagingFolder(at path: String) -> Bool {
+        guard isStagingFolder(path) else { return false }
+        let folder = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
         let manager = FileManager.default
-        guard manager.fileExists(atPath: folder.path) else { return false }
         try? manager.removeItem(at: folder)
+        guard !manager.fileExists(atPath: folder.path) else { return false }
         // The system made the folder around it for this one purpose; an empty one is of no use.
         let parent = folder.deletingLastPathComponent()
         if parent.lastPathComponent.hasPrefix("NSIRD_"), (try? manager.contentsOfDirectory(atPath: parent.path))?.isEmpty == true {

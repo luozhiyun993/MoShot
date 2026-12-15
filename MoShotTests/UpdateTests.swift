@@ -314,7 +314,8 @@ private func temporaryDirectory() -> URL {
         #expect(invalidPackage(containing: "version 1.2.3, not 1.2.4") {
             try UpdateInstaller.verify(app, bundleIdentifier: "io.github.luozhiyun993.moshot", version: #require(AppVersion("1.2.4")))
         })
-        // The right app and version, but nobody signed it.
+        // The right app and version, but what it holds is not what a signature covers: the
+        // program in it was signed on its own, as something else.
         #expect(invalidPackage(containing: "signature") {
             try UpdateInstaller.verify(app, bundleIdentifier: "io.github.luozhiyun993.moshot", version: version)
         })
@@ -353,6 +354,74 @@ private func temporaryDirectory() -> URL {
             try UpdateInstaller.swap(current: current, new: missing, in: directory.appendingPathComponent("staging"))
         }
         #expect(FileManager.default.fileExists(atPath: current.appendingPathComponent("Contents/Info.plist").path))
+    }
+
+    /// What a volume that cannot exchange two items gets: two moves, and back again.
+    @Test func swapAndRestoreAlsoWorkInTwoMoves() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let current = directory.appendingPathComponent("Applications/MoShot.app")
+        let new = directory.appendingPathComponent("staging/new/MoShot.app")
+        try makeApp(at: current, version: "1.0")
+        try makeApp(at: new, version: "2.0")
+        let staging = directory.appendingPathComponent("staging")
+        func version(at url: URL) throws -> String? {
+            let plist = try PropertyListSerialization.propertyList(from: Data(contentsOf: url.appendingPathComponent("Contents/Info.plist")), format: nil)
+            return (plist as? [String: Any])?["CFBundleShortVersionString"] as? String
+        }
+
+        let backup = try UpdateInstaller.swap(current: current, new: new, in: staging, inOneStep: false)
+        #expect(try version(at: current) == "2.0")
+        #expect(try version(at: backup) == "1.0")
+        #expect(backup.path.hasPrefix(staging.appendingPathComponent("old").path))
+        #expect(!FileManager.default.fileExists(atPath: new.path))
+
+        #expect(UpdateInstaller.restore(current: current, backup: backup, in: staging, inOneStep: false))
+        #expect(try version(at: current) == "1.0")
+        #expect(!FileManager.default.fileExists(atPath: backup.path))
+    }
+
+    @Test func restoreSaysSoWhenTheOldAppIsGone() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let current = directory.appendingPathComponent("Applications/MoShot.app")
+        try makeApp(at: current, version: "2.0")
+        let staging = directory.appendingPathComponent("staging")
+        let missing = staging.appendingPathComponent("old/MoShot.app")
+        #expect(!UpdateInstaller.restore(current: current, backup: missing, in: staging))
+    }
+
+    @Test func anAppThatCouldNotBePutBackIsKeptElsewhere() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let backup = directory.appendingPathComponent("staging/old/MoShot.app")
+        try makeApp(at: backup, version: "1.0")
+        let safe = directory.appendingPathComponent("Previous Version")
+        // An older one from another time makes way.
+        try makeApp(at: safe.appendingPathComponent("MoShot.app"), version: "0.5")
+
+        let kept = UpdateInstaller.keep(backup, in: safe)
+        #expect(kept == safe.appendingPathComponent("MoShot.app"))
+        #expect(Bundle(url: kept)?.infoDictionary?["CFBundleShortVersionString"] as? String == "1.0")
+        #expect(!FileManager.default.fileExists(atPath: backup.path))
+        // Nothing to move: the answer is where it was said to be.
+        #expect(UpdateInstaller.keep(backup, in: safe) == backup)
+    }
+
+    @Test func aFolderWithSomethingElseInItIsNotRemoved() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let folder = directory.appendingPathComponent(UpdateInstaller.stagingPrefix + UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("new"), withIntermediateDirectories: true)
+        try Data("zip".utf8).write(to: folder.appendingPathComponent("download.zip"))
+        #expect(UpdateInstaller.isStagingFolder(folder.path))
+        try Data("mine".utf8).write(to: folder.appendingPathComponent("thesis.txt"))
+        #expect(!UpdateInstaller.isStagingFolder(folder.path))
+        #expect(!UpdateInstaller.removeStagingFolder(at: folder.path))
+        #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("thesis.txt").path))
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("thesis.txt"))
+        #expect(UpdateInstaller.removeStagingFolder(at: folder.path))
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
     }
 
     @Test func onlyAFolderOfAnUpdateIsRemoved() throws {

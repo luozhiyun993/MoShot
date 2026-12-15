@@ -59,6 +59,7 @@ extension SelfTest {
                 return false
             }
             let wrongFolder = try UpdateInstaller.makeStagingFolder(for: installed)
+            defer { UpdateInstaller.removeStagingFolder(at: wrongFolder.path) }
             var refused = false
             do {
                 _ = try await UpdateInstaller.download(wrongArchive, into: wrongFolder, session: session, userAgent: "MoShot/self-test") { _ in }
@@ -82,6 +83,8 @@ extension SelfTest {
             log("this app is ad-hoc signed: \(UpdateInstaller.isAdHocSigned(Bundle.main.bundleURL))")
 
             let staging = try UpdateInstaller.makeStagingFolder(for: installed)
+            // Whatever goes wrong below, the copy of the app in there does not stay behind.
+            defer { UpdateInstaller.removeStagingFolder(at: staging.path) }
             let steps = Steps()
             let downloaded = try await UpdateInstaller.download(archive, into: staging, session: session, userAgent: "MoShot/self-test") { fraction in
                 steps.add(fraction)
@@ -93,7 +96,8 @@ extension SelfTest {
 
             // 3. A package that was changed after signing is refused.
             var tamperedRefused = false
-            let tampered = staging.appendingPathComponent("tampered", isDirectory: true)
+            // Beside the folder of the update, not in it: that one holds only what an update puts there.
+            let tampered = root.appendingPathComponent("tampered", isDirectory: true)
             try manager.createDirectory(at: tampered, withIntermediateDirectories: true)
             let tamperedApp = tampered.appendingPathComponent("MoShot.app")
             try manager.copyItem(at: app, to: tamperedApp)
