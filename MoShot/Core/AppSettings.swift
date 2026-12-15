@@ -36,6 +36,7 @@ final class AppSettings: ObservableObject {
         static let textLanguage = "textLanguage"
         static let copyRecognizedText = "copyRecognizedText"
         static let mergeRecognizedLines = "mergeRecognizedLines"
+        static let autoCheckUpdates = "autoCheckUpdates"
     }
 
     static let countdownChoices = [0, 3, 5]
@@ -117,6 +118,10 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(mergeRecognizedLines, forKey: Key.mergeRecognizedLines) }
     }
 
+    /// Ask GitHub once a day whether there is a new version. Off unless the user turns it on:
+    /// without it MoShot goes online only when "Check for Updates" is clicked.
+    @Published var autoCheckUpdates: Bool { didSet { defaults.set(autoCheckUpdates, forKey: Key.autoCheckUpdates) } }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         format = defaults.string(forKey: Key.format).flatMap(OutputFormat.init) ?? .gif
@@ -155,6 +160,7 @@ final class AppSettings: ObservableObject {
         textLanguage = defaults.string(forKey: Key.textLanguage).flatMap(TextLanguage.init) ?? .simplifiedChinese
         copyRecognizedText = defaults.object(forKey: Key.copyRecognizedText) as? Bool ?? false
         mergeRecognizedLines = defaults.object(forKey: Key.mergeRecognizedLines) as? Bool ?? false
+        autoCheckUpdates = defaults.object(forKey: Key.autoCheckUpdates) as? Bool ?? false
     }
 
     private func store<Value: Encodable>(_ value: Value, forKey key: String) {

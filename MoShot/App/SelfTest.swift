@@ -536,6 +536,15 @@ enum UIDemo {
     /// `--ui-shot diagreport`: what "Report a Problem…" does. It opens the browser.
     static let reportStep = "diagreport"
 
+    /// `--ui-update <state>`: shows the update row in Settings → About in one of its states
+    /// (checking, uptodate, available, ownsignature, nopackage, downloading, installing, failed, offline, busy)
+    /// without going online.
+    static let updateStateArgument = "--ui-update"
+    /// `--update-feed <file URL>`: reads the latest release from a local file, not from GitHub.
+    static let updateFeedArgument = "--update-feed"
+    /// `--update-now`: checks for an update at launch and installs it without asking.
+    static let updateNowArgument = "--update-now"
+
     /// `--debug-crash`: crashes two seconds after launch, the way a bug in Swift code would, so
     /// that the system writes a real crash report. The next launch should then offer to report it.
     static let crashArgument = "--debug-crash"

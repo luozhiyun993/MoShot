@@ -13,6 +13,7 @@ struct SettingsView: View {
     var setShortcutCaptureActive: (Bool) -> Void
     var pinAppearanceChanged: () -> Void
     var diagnostics: DiagnosticsActions
+    var updates: UpdateController
 
     /// Which tab is showing: 0 General, 1 Recording, 2 Output, 3 Shortcuts, 4 About, 5 Screenshot.
     @State var tab = 0
@@ -37,13 +38,13 @@ struct SettingsView: View {
             )
             .tabItem { Label(L10n.tabShortcuts, systemImage: "keyboard") }
             .tag(3)
-            AboutPane(diagnostics: diagnostics)
+            AboutPane(diagnostics: diagnostics, updates: updates)
                 .tabItem { Label(L10n.tabAbout, systemImage: "info.circle") }
                 .tag(4)
         }
         // A new language redraws every pane, also those that depend on no setting.
         .id(settings.languageOverride)
-        .frame(width: 560, height: 460)
+        .frame(width: 560, height: 528)
     }
 }
 
@@ -109,6 +110,14 @@ private struct GeneralPane: View {
                 }
             } footer: {
                 Text(L10n.languageNote)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle(L10n.autoCheckUpdates, isOn: $settings.autoCheckUpdates)
+            } footer: {
+                Text(L10n.autoCheckUpdatesNote)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -434,6 +443,7 @@ struct DiagnosticsActions {
 
 private struct AboutPane: View {
     var diagnostics: DiagnosticsActions
+    var updates: UpdateController
     @State private var screenRecording = PermissionManager.hasScreenRecordingAccess
     @State private var screenRecordingLost = PermissionManager.screenRecordingAccessWasLost
     @State private var microphone = PermissionManager.microphoneStatus
@@ -455,6 +465,7 @@ private struct AboutPane: View {
                         Text(L10n.aboutTagline).font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                UpdateRow(updates: updates)
             }
             Section(L10n.permissions) {
                 permissionRow(

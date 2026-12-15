@@ -221,6 +221,7 @@ extension AppSettings {
             ("textLanguage", textLanguage.rawValue),
             ("copyRecognizedText", "\(copyRecognizedText)"),
             ("mergeRecognizedLines", "\(mergeRecognizedLines)"),
+            ("autoCheckUpdates", "\(autoCheckUpdates)"),
             ("globalShortcuts", shortcuts.joined(separator: ", ")),
         ]
     }

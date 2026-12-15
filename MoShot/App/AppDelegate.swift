@@ -19,6 +19,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return 0
     }
 
+    /// The tab of the settings window that carries the version and the update row.
+    private static let aboutTab = 4
+
+    /// Where updates come from. A debug build can be pointed at a release description in a local
+    /// file (`--update-feed <file URL>`), so that the whole update can be tried without a release.
+    private static var updateSource: UpdateSource {
+        #if DEBUG
+        if let index = CommandLine.arguments.firstIndex(of: UIDemo.updateFeedArgument),
+           CommandLine.arguments.count > index + 1, let feed = URL(string: CommandLine.arguments[index + 1]) {
+            return UpdateSource(feed: feed, downloadPrefix: nil, pagePrefix: nil)
+        }
+        #endif
+        return .github
+    }
+
     private let settings = AppSettings()
     private var coordinator: RecordingCoordinator?
     private var screenshots: ScreenshotCoordinator?
@@ -26,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: StatusItemController?
     private var settingsWindow: SettingsWindowController?
     private var diagnostics: DiagnosticsController?
+    private var updates: UpdateController?
     private var observers: [NSObjectProtocol] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -40,6 +56,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     passed = await SelfTest.runDiagnostics(settings: settings)
                 } else if arguments.contains(SelfTest.textArgument) {
                     passed = await SelfTest.runTextRecognition()
+                } else if arguments.contains(SelfTest.updateArgument) {
+                    passed = await SelfTest.runUpdate()
                 } else if arguments.contains(SelfTest.scrollArgument) {
                     passed = await SelfTest.runScrollCapture()
                 } else {
@@ -70,7 +88,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         coordinator.windowsToKeep = { [weak pins] in pins?.windowIDs ?? [] }
         diagnostics.occupiedCorner = { [weak coordinator] in coordinator?.resultCardFrame }
 
-        let settingsWindow = SettingsWindowController { [settings, weak self] in
+        let updates = UpdateController(settings: settings, source: Self.updateSource)
+        self.updates = updates
+        updates.isBusy = { [weak coordinator, weak screenshots] in
+            // A result card counts: its export may still be running, and what it shows may not be saved.
+            (coordinator?.state ?? .idle) != .idle || coordinator?.resultCardFrame != nil || screenshots?.isActive == true
+        }
+
+        let settingsWindow = SettingsWindowController { [settings, weak self] tab in
             SettingsView(
                 settings: settings,
                 applyGlobalShortcut: { action, combo in self?.applyGlobalShortcut(action, combo) ?? false },
@@ -82,7 +107,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     exportPackage: { self?.diagnostics?.exportPackage() },
                     openLogFolder: { self?.diagnostics?.openLogFolder() }
                 ),
-                tab: Self.initialSettingsTab
+                updates: updates,
+                tab: tab ?? Self.initialSettingsTab
             )
         }
         self.settingsWindow = settingsWindow
@@ -109,6 +135,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 openScreenshotsFolder: { [settings] in ShareService.openFolder(settings.screenshotDirectory) },
                 reportProblem: { [weak diagnostics] in diagnostics?.reportProblem() },
                 openSettings: { settingsWindow.show() },
+                availableUpdate: { [weak updates] in updates?.release?.version.description },
+                showUpdate: { settingsWindow.show(tab: Self.aboutTab) },
                 pinState: { [weak pins] in (pins?.count ?? 0, pins?.isHidden ?? false, pins?.canRestore ?? false) }
             )
         )
@@ -141,6 +169,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         diagnostics.checkPreviousRun(startedAt: previousStart)
+        UpdateController.finishPendingUpdate()
+        updates.startAutomaticChecks()
 
         if arguments.contains(Self.startSelectionArgument) {
             coordinator.startRegionSelection()
@@ -153,6 +183,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UIDemo.dumpWindowsIfAsked()
         if arguments.contains(UIDemo.argument) {
             UIDemo.run(with: coordinator)
+        }
+        if let index = arguments.firstIndex(of: UIDemo.updateStateArgument), arguments.count > index + 1 {
+            updates.showSample(arguments[index + 1])
+        }
+        if arguments.contains(UIDemo.updateNowArgument) {
+            updates.checkAndInstallForTesting()
         }
         if arguments.contains(UIDemo.settingsArgument) {
             settingsWindow.show()

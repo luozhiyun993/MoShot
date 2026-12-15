@@ -22,6 +22,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         var openScreenshotsFolder: () -> Void
         var reportProblem: () -> Void
         var openSettings: () -> Void
+        /// The version that can be installed, if a check found one.
+        var availableUpdate: () -> String?
+        var showUpdate: () -> Void
         /// How many pictures are pinned, whether they are hidden, and whether one can be brought back.
         var pinState: () -> (count: Int, hidden: Bool, canRestore: Bool)
     }
@@ -134,6 +137,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(item(L10n.openScreenshotsFolder, #selector(openScreenshotsFolder)))
         menu.addItem(item(L10n.openRecordingsFolder, #selector(openRecordingsFolder)))
         menu.addItem(.separator())
+        if let version = actions.availableUpdate() {
+            menu.addItem(item(L10n.updateMenuItem(version), #selector(showUpdate)))
+        }
         menu.addItem(item(L10n.reportProblem, #selector(reportProblem)))
         let settingsItem = item(L10n.settingsMenu, #selector(openSettings))
         settingsItem.keyEquivalent = ","
@@ -163,4 +169,5 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     @objc private func openScreenshotsFolder() { actions.openScreenshotsFolder() }
     @objc private func reportProblem() { actions.reportProblem() }
     @objc private func openSettings() { actions.openSettings() }
+    @objc private func showUpdate() { actions.showUpdate() }
 }

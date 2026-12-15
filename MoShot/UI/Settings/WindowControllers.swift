@@ -5,9 +5,10 @@ import SwiftUI
 @MainActor
 final class SettingsWindowController {
     private var window: NSWindow?
-    private let makeContent: () -> SettingsView
+    /// Builds the content with the given tab showing, or the default one for `nil`.
+    private let makeContent: (Int?) -> SettingsView
 
-    init(makeContent: @escaping () -> SettingsView) {
+    init(makeContent: @escaping (Int?) -> SettingsView) {
         self.makeContent = makeContent
         // The panes redraw themselves; the title bar is AppKit's and has to be told.
         NotificationCenter.default.addObserver(forName: L10n.languageChanged, object: nil, queue: .main) { [weak self] _ in
@@ -17,9 +18,14 @@ final class SettingsWindowController {
         }
     }
 
-    func show() {
+    /// - Parameter tab: a tab to switch to; `nil` leaves an open window as it is.
+    func show(tab: Int? = nil) {
+        if let window, let tab {
+            // The tab is the view's own state, so a window that is already open gets new content.
+            window.contentViewController = NSHostingController(rootView: makeContent(tab))
+        }
         if window == nil {
-            let host = NSHostingController(rootView: makeContent())
+            let host = NSHostingController(rootView: makeContent(tab))
             let window = NSWindow(contentViewController: host)
             window.title = L10n.settingsTitle
             window.styleMask = [.titled, .closable, .miniaturizable]

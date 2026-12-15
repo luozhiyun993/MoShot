@@ -30,7 +30,7 @@ xcodebuild -project MoShot.xcodeproj -scheme MoShot -derivedDataPath build test
 - 录屏流程只通过 `RecordingCoordinator` 和 `SessionStateMachine` 的状态表推进；截图走 `ScreenshotCoordinator`。
 - `Config/Local.xcconfig` 是个人签名配置，已被忽略，永远不要提交。
 - 只有用户明确要求时才提交、推送或发布。
-- 运行日志（`Log`，写到 `~/Library/Logs/MoShot`）会随诊断包公开贴进 issue：只记操作、参数和错误，不记屏幕内容、识别出的文字、剪贴板内容、窗口标题和应用名。MoShot 自己不联网、不上传（用户定的产品决策）。
+- 运行日志（`Log`，写到 `~/Library/Logs/MoShot`）会随诊断包公开贴进 issue：只记操作、参数和错误，不记屏幕内容、识别出的文字、剪贴板内容、窗口标题和应用名。MoShot 不上传任何东西，只在检查更新和下载更新时访问 GitHub；自动检查更新默认关闭（都是用户定的产品决策）。
 
 ## 验证
 
@@ -44,9 +44,9 @@ xcodebuild -project MoShot.xcodeproj -scheme MoShot -derivedDataPath build test
 
 1. 改 `project.yml` 里的 `MARKETING_VERSION` 和 `CURRENT_PROJECT_VERSION`，同步 README 的功能列表和状态。
 2. `scripts/build-app.sh`：生成 `dist/MoShot-<版本>.zip`（通用二进制、临时签名）并打印 SHA-256，同时生成 `dist/MoShot-<版本>.dSYM.zip`。脚本会检查 dSYM 里有没有本机路径，只有它报「fine to publish」时才上传 dSYM。
-3. 提交，打标签 `v<版本>`，`gh release create` 上传 zip 和 dSYM 的 zip。dSYM 只对这一次构建有效：上传之后不要重新构建再替换 zip。
-4. 匿名下载 Release 里的 zip，确认哈希一致。
-5. 更新 Homebrew tap（`luozhiyun993/homebrew-tap`）里 `Casks/moshot.rb` 的 `version` 和 `sha256`，`brew style` 检查后提交到 main。
+3. 提交，打标签 `v<版本>`，`gh release create --prerelease` 上传 zip 和 dSYM 的 zip。dSYM 只对这一次构建有效：上传之后不要重新构建再替换 zip。
+4. 匿名下载 Release 里的 zip，确认哈希一致，再 `gh release edit v<版本> --prerelease=false --latest` 转成正式发布。应用内更新读的是「最新的正式发布」，所以一转正式，开着自动检查的用户就会看到它；zip 的文件名必须是 `MoShot-<版本>.zip`，版本号写满三段（`0.4.0`，不写 `0.4`），应用靠这个名字和 GitHub 给的 SHA-256 找到并校验安装包。
+5. 更新 Homebrew tap（`luozhiyun993/homebrew-tap`）里 `Casks/moshot.rb` 的 `version` 和 `sha256`，`brew style` 检查后提交到 main。cask 里要有 `auto_updates true`（应用会自己更新）。
 
 用户发来崩溃报告时，用 `scripts/symbolicate.sh <报告.ips 或崩溃摘要>` 还原调用栈，它用 `dist/` 里对应版本的 dSYM（没有就先从 Release 下载到 `dist/`）。
 

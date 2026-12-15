@@ -78,6 +78,24 @@ enum PermissionManager {
         }
     }
 
+    /// What to do when the recording options come up with the microphone switch as it is.
+    enum MicrophoneCheck: Equatable {
+        case nothing
+        /// The switch is on and macOS was never asked, or forgot the answer: ask now.
+        case ask
+        /// The switch is on and the permission is refused: the switch cannot stay on.
+        case turnOff
+    }
+
+    nonisolated static func microphoneCheck(wanted: Bool, status: AVAuthorizationStatus) -> MicrophoneCheck {
+        guard wanted else { return .nothing }
+        switch status {
+        case .authorized: return .nothing
+        case .notDetermined: return .ask
+        default: return .turnOff
+        }
+    }
+
     static func requestMicrophoneAccess() async -> Bool {
         switch microphoneStatus {
         case .authorized: true

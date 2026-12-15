@@ -124,6 +124,63 @@ enum L10n {
     static var restartMoShot: String { tr("Restart MoShot") }
     static var later: String { tr("Later") }
 
+    // Updates
+    static var checkForUpdates: String { tr("Check for Updates") }
+    static var checkingForUpdates: String { tr("Checking…") }
+    static var upToDate: String { tr("MoShot is up to date") }
+    static var update: String { tr("Update") }
+    static var whatsNew: String { tr("What’s New") }
+    static var installingUpdate: String { tr("Installing…") }
+    static var openDownloadPage: String { tr("Open Download Page") }
+    static var autoCheckUpdates: String { tr("Check for updates automatically") }
+    static var autoCheckUpdatesNote: String { tr("When this is on, MoShot asks GitHub once a day whether there is a new version. The request carries MoShot’s version number and nothing about you or this Mac. When it is off, MoShot goes online only when you click Check for Updates.") }
+    static var updateConfirmBody: String { tr("MoShot downloads the new version, replaces itself and restarts; pinned pictures are closed by the restart. After an update macOS asks for the Screen Recording permission again: the next time you record or take a screenshot, click Renew Permission in the window that appears.") }
+    static var updateAndRestart: String { tr("Update and Restart") }
+    static var updateBusy: String { tr("Finish the recording or screenshot and close the result card first, then update.") }
+    static var updateBlockedOwnSignature: String { tr("This copy is signed with your own certificate, and replacing it would change the signature. Download or build the new version yourself.") }
+    static var updateBlockedTranslocated: String { tr("Move MoShot into the Applications folder and open it from there, or download the new version.") }
+    static var updateBlockedFolder: String { tr("MoShot cannot change the folder it is in. Download the new version and replace it yourself.") }
+    static var updateBlockedNoArchive: String { tr("This release has no package MoShot can check. Download it from the release page.") }
+    static var updateRateLimited: String { tr("GitHub is limiting requests from this network. Try again later.") }
+    static var updateUnexpectedAnswer: String { tr("GitHub answered with something MoShot does not understand.") }
+    static var updateChecksumMismatch: String { tr("The download does not match the checksum GitHub published, so it was deleted.") }
+
+    static func updateAvailable(_ version: String) -> String {
+        String(format: tr("Version %@ is available"), version)
+    }
+
+    static func downloadingUpdate(_ percent: Int) -> String {
+        String(format: tr("Downloading… %lld%%"), percent)
+    }
+
+    static func updateMenuItem(_ version: String) -> String {
+        String(format: tr("Update to %@…"), version)
+    }
+
+    static func updateConfirmTitle(_ version: String) -> String {
+        String(format: tr("Update MoShot to %@?"), version)
+    }
+
+    static func updateOffline(_ reason: String) -> String {
+        String(format: tr("Could not reach GitHub: %@"), reason)
+    }
+
+    static func updateInvalidPackage(_ version: String) -> String {
+        String(format: tr("The downloaded package is not a valid MoShot %@."), version)
+    }
+
+    static func updateCannotReplace(_ reason: String) -> String {
+        String(format: tr("Could not replace MoShot: %@"), reason)
+    }
+
+    static func updateStranded(_ path: String) -> String {
+        String(format: tr("The update failed, and MoShot could not be put back where it was. The previous copy is kept in %@"), path)
+    }
+
+    static func updateCannotLaunch(_ reason: String) -> String {
+        String(format: tr("The new version did not start (%@). The previous version was put back."), reason)
+    }
+
     // Alerts
     static var recordingFailed: String { tr("Recording failed") }
     static var lowDiskTitle: String { tr("Not enough disk space") }

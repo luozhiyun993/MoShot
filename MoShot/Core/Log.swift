@@ -64,10 +64,12 @@ final class LogFile: @unchecked Sendable {
         let manager = FileManager.default
         let url = url(at: 0)
         try? manager.createDirectory(at: directory, withIntermediateDirectories: true)
-        if !manager.fileExists(atPath: url.path) {
-            manager.createFile(atPath: url.path, contents: nil)
-        }
-        guard let handle = try? FileHandle(forWritingTo: url) else { return }
+        // Opened for appending, so that every line lands at the end of the file whoever wrote the
+        // one before: two copies of MoShot write here for a moment when one starts the other,
+        // after an update or a new permission, and a development build can run beside the release.
+        let descriptor = Darwin.open(url.path, O_WRONLY | O_APPEND | O_CREAT, 0o644)
+        guard descriptor >= 0 else { return }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
         size = Int((try? handle.seekToEnd()) ?? 0)
         self.handle = handle
     }
@@ -94,7 +96,7 @@ final class LogFile: @unchecked Sendable {
 /// no clipboard contents, no window titles or app names. The home folder in a path is written `~`.
 enum Log {
     enum Category: String {
-        case app, record, capture, export, shot, scroll, text, pin, system, diagnostics
+        case app, record, capture, export, shot, scroll, text, pin, system, diagnostics, update
     }
 
     static var directory: URL {

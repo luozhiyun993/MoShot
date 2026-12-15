@@ -50,6 +50,20 @@ private func temporaryDirectory() -> URL {
         #expect(all[1].contains("line 3"))
     }
 
+    @Test func twoWritersDoNotOverwriteEachOther() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        // Two copies of the app, each with the file open, as after an update or beside a debug build.
+        let first = LogFile(directory: directory)
+        let second = LogFile(directory: directory)
+        first.append(level: "INFO ", category: "app", message: "first 1")
+        second.append(level: "INFO ", category: "app", message: "second 1")
+        first.append(level: "INFO ", category: "app", message: "first 2")
+        second.append(level: "INFO ", category: "app", message: "second 2")
+        let lines = try String(contentsOf: directory.appendingPathComponent("moshot.log"), encoding: .utf8).split(separator: "\n")
+        #expect(lines.map { String($0.split(separator: "] ").last ?? "") } == ["first 1", "second 1", "first 2", "second 2"])
+    }
+
     @Test func writingGoesOnAfterReopening() throws {
         let directory = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

@@ -68,6 +68,32 @@ struct SelectionToolbar: View {
         }
         .focusable(false)
         .fixedSize()
+        // Again when the format changes: the microphone only matters for video.
+        .task(id: settings.format) { await checkMicrophone() }
+    }
+
+    /// The switch can be on while the permission is not there: macOS forgets the permission of an
+    /// ad-hoc signed app with every update, and the user can take it away in System Settings.
+    /// The recording would then be silent without a word, so this asks, or turns the switch off.
+    private func checkMicrophone() async {
+        guard settings.format == .mp4 else { return }
+        switch PermissionManager.microphoneCheck(wanted: settings.captureMicrophone, status: PermissionManager.microphoneStatus) {
+        case .nothing:
+            break
+        case .ask:
+            Log.info(.record, "the microphone switch is on but the permission was never asked for; asking")
+            let allowed = await PermissionManager.requestMicrophoneAccess()
+            Log.info(.record, "microphone \(allowed ? "allowed" : "not allowed")")
+            // Only ever off: the user may have turned the switch off while the question was up.
+            if !allowed {
+                settings.captureMicrophone = false
+            }
+            microphoneDenied = !allowed
+        case .turnOff:
+            Log.info(.record, "the microphone switch is on but the permission is \(PermissionManager.microphoneStatusName); turning it off")
+            settings.captureMicrophone = false
+            microphoneDenied = true
+        }
     }
 
     private func setMicrophone(_ enabled: Bool) {

@@ -290,6 +290,57 @@
         }
       }
     },
+    "Check for Updates": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for Updates"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查更新"
+          }
+        }
+      }
+    },
+    "Check for updates automatically": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for updates automatically"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动检查更新"
+          }
+        }
+      }
+    },
+    "Checking…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在检查…"
+          }
+        }
+      }
+    },
     "Choose…": {
       "extractionState": "manual",
       "localizations": {
@@ -613,6 +664,40 @@
         }
       }
     },
+    "Could not reach GitHub: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not reach GitHub: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法连接 GitHub：%@"
+          }
+        }
+      }
+    },
+    "Could not replace MoShot: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not replace MoShot: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法替换 MoShot：%@"
+          }
+        }
+      }
+    },
     "Could not save: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -728,6 +813,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "诊断包已导出"
+          }
+        }
+      }
+    },
+    "Downloading… %lld%%": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading… %lld%%"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在下载… %lld%%"
           }
         }
       }
@@ -936,6 +1038,23 @@
         }
       }
     },
+    "Finish the recording or screenshot and close the result card first, then update.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish the recording or screenshot and close the result card first, then update."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先结束录制或截图，并关掉结果卡片，再更新。"
+          }
+        }
+      }
+    },
     "GIF length limit": {
       "extractionState": "manual",
       "localizations": {
@@ -1038,6 +1157,40 @@
         }
       }
     },
+    "GitHub answered with something MoShot does not understand.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub answered with something MoShot does not understand."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub 返回了无法识别的内容。"
+          }
+        }
+      }
+    },
+    "GitHub is limiting requests from this network. Try again later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub is limiting requests from this network. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub 对当前网络限流了，请稍后再试。"
+          }
+        }
+      }
+    },
     "Hide All Pins": {
       "extractionState": "manual",
       "localizations": {
@@ -1136,6 +1289,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "图片格式"
+          }
+        }
+      }
+    },
+    "Installing…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installing…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在安装…"
           }
         }
       }
@@ -1378,6 +1548,57 @@
         }
       }
     },
+    "MoShot cannot change the folder it is in. Download the new version and replace it yourself.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MoShot cannot change the folder it is in. Download the new version and replace it yourself."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MoShot 所在的文件夹不可写，无法自动替换。请下载新版本手动安装。"
+          }
+        }
+      }
+    },
+    "MoShot downloads the new version, replaces itself and restarts; pinned pictures are closed by the restart. After an update macOS asks for the Screen Recording permission again: the next time you record or take a screenshot, click Renew Permission in the window that appears.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MoShot downloads the new version, replaces itself and restarts; pinned pictures are closed by the restart. After an update macOS asks for the Screen Recording permission again: the next time you record or take a screenshot, click Renew Permission in the window that appears."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MoShot 会下载新版本、替换自己并重新启动，屏幕上的贴图会随重启关闭。更新后 macOS 会要求重新授权屏幕录制：下次录制或截图时，在弹出的窗口里点「重新授权」即可。"
+          }
+        }
+      }
+    },
+    "MoShot is up to date": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MoShot is up to date"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已是最新版本"
+          }
+        }
+      }
+    },
     "MoShot needs Screen Recording permission": {
       "extractionState": "manual",
       "localizations": {
@@ -1476,6 +1697,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "马赛克"
+          }
+        }
+      }
+    },
+    "Move MoShot into the Applications folder and open it from there, or download the new version.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move MoShot into the Applications folder and open it from there, or download the new version."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请把 MoShot 移到「应用程序」文件夹后从那里打开，或者下载新版本手动安装。"
           }
         }
       }
@@ -1731,6 +1969,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "不透明度"
+          }
+        }
+      }
+    },
+    "Open Download Page": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Download Page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开下载页"
           }
         }
       }
@@ -3180,6 +3435,57 @@
         }
       }
     },
+    "The download does not match the checksum GitHub published, so it was deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The download does not match the checksum GitHub published, so it was deleted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载的文件和 GitHub 公布的校验值不一致，已删除。"
+          }
+        }
+      }
+    },
+    "The downloaded package is not a valid MoShot %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The downloaded package is not a valid MoShot %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载的安装包不是有效的 MoShot %@。"
+          }
+        }
+      }
+    },
+    "The new version did not start (%@). The previous version was put back.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The new version did not start (%@). The previous version was put back."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新版本无法启动（%@），已恢复原来的版本。"
+          }
+        }
+      }
+    },
     "The shortcut must include ⌘ or ⌃.": {
       "extractionState": "manual",
       "localizations": {
@@ -3193,6 +3499,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "快捷键需要包含 ⌘ 或 ⌃。"
+          }
+        }
+      }
+    },
+    "The update failed, and MoShot could not be put back where it was. The previous copy is kept in %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The update failed, and MoShot could not be put back where it was. The previous copy is kept in %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新失败，而且没能把 MoShot 放回原处。原来的版本保留在 %@"
+          }
+        }
+      }
+    },
+    "This copy is signed with your own certificate, and replacing it would change the signature. Download or build the new version yourself.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This copy is signed with your own certificate, and replacing it would change the signature. Download or build the new version yourself."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这份 MoShot 是用你自己的证书签名的，自动替换会换掉签名。请自己下载或构建新版本。"
+          }
+        }
+      }
+    },
+    "This release has no package MoShot can check. Download it from the release page.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This release has no package MoShot can check. Download it from the release page."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个版本没有可校验的安装包，请到发布页下载。"
           }
         }
       }
@@ -3231,6 +3588,74 @@
         }
       }
     },
+    "Update": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新"
+          }
+        }
+      }
+    },
+    "Update MoShot to %@?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update MoShot to %@?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把 MoShot 更新到 %@？"
+          }
+        }
+      }
+    },
+    "Update and Restart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update and Restart"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新并重启"
+          }
+        }
+      }
+    },
+    "Update to %@…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update to %@…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新到 %@…"
+          }
+        }
+      }
+    },
     "Version %@": {
       "extractionState": "manual",
       "localizations": {
@@ -3244,6 +3669,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "版本 %@"
+          }
+        }
+      }
+    },
+    "Version %@ is available": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %@ is available"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有新版本 %@"
           }
         }
       }
@@ -3278,6 +3720,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "视频档位"
+          }
+        }
+      }
+    },
+    "What’s New": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What’s New"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新内容"
+          }
+        }
+      }
+    },
+    "When this is on, MoShot asks GitHub once a day whether there is a new version. The request carries MoShot’s version number and nothing about you or this Mac. When it is off, MoShot goes online only when you click Check for Updates.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When this is on, MoShot asks GitHub once a day whether there is a new version. The request carries MoShot’s version number and nothing about you or this Mac. When it is off, MoShot goes online only when you click Check for Updates."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开后，MoShot 每天向 GitHub 查询一次有没有新版本，请求里只带 MoShot 的版本号，不含你和这台 Mac 的信息。关闭时，只有点「检查更新」才会联网。"
           }
         }
       }
