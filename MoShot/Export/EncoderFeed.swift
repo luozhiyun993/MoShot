@@ -90,10 +90,11 @@ struct EncoderFeed {
     }
 
     /// How long closing a file may take. The writer moves the index to the front of it, which means
-    /// writing the whole file once more: a minute, and more for a file so large that a slow disk
-    /// needs longer.
+    /// writing the whole file once more: a minute, and as much more as a memory stick or a network
+    /// folder that takes 1 MB a second would need. Being generous costs little, because the user can
+    /// cancel in the meantime.
     static func finishLimit(bytes: Int64) -> Duration {
-        .seconds(60 + max(bytes, 0) / 10_000_000)
+        .seconds(60 + max(bytes, 0) / 1_000_000)
     }
 
     private func append(_ sample: CMSampleBuffer, to input: any SampleInput) throws {

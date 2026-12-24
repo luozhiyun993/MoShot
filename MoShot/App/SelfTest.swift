@@ -47,11 +47,17 @@ enum SelfTest {
             let engine = CaptureEngine(request: request) { error in
                 FileHandle.standardOutput.write(Data("[self-test] stream stopped: \(error.localizedDescription)\n".utf8))
             }
-            try await engine.prepare()
-            try await Task.sleep(for: .milliseconds(500))
-            try await engine.beginWriting()
-            try await Task.sleep(for: .seconds(3))
-            let master = try await engine.finish(id: id, pointSize: rect.size)
+            let master: MasterRecording
+            do {
+                try await engine.prepare()
+                try await Task.sleep(for: .milliseconds(500))
+                try await engine.beginWriting()
+                try await Task.sleep(for: .seconds(3))
+                master = try await engine.finish(id: id, pointSize: rect.size)
+            } catch {
+                await engine.cancel()
+                throw error
+            }
             log("master: \(master.pixelSize.width)x\(master.pixelSize.height), \(String(format: "%.2f", master.duration)) s, audio=\(master.hasAudio), \(size(of: master.url)) bytes")
 
             let asset = AVURLAsset(url: master.url)
@@ -82,6 +88,13 @@ enum SelfTest {
             log("FAILED: \(error.localizedDescription)")
             return false
         }
+    }
+
+    /// Call before the process exits, see `AbandonedFiles`.
+    static func waitForEncoder() async {
+        guard !AbandonedFiles.areGone else { return }
+        FileHandle.standardOutput.write(Data("[self-test] waiting for the video encoder to let go; do not force this process to quit\n".utf8))
+        await AbandonedFiles.wait()
     }
 
     /// `--self-test --input <master.mp4>`: exports an existing recording and reports how long it took.
@@ -523,6 +536,8 @@ final class ScrollTestWindow {
 @MainActor
 enum UIDemo {
     static let argument = "--ui-demo"
+    /// With `--ui-demo`: the disk seems to fill up two seconds into the recording.
+    static let lowDiskArgument = "--ui-low-disk"
     /// Opens the settings window at launch.
     static let settingsArgument = "--ui-settings"
     static let languageArgument = "--ui-language"
@@ -752,6 +767,10 @@ enum UIDemo {
     static func run(with coordinator: RecordingCoordinator) {
         Task {
             try? await Task.sleep(for: .milliseconds(500))
+            if CommandLine.arguments.contains(lowDiskArgument) {
+                // The first look is made before the selection, the second when the recording starts.
+                coordinator.debugRunOutOfSpace(atLook: 3)
+            }
             coordinator.startRegionSelection()
             try? await Task.sleep(for: .milliseconds(1500))
             coordinator.debugSetSelection(CGRect(x: 200, y: 150, width: 640, height: 400))

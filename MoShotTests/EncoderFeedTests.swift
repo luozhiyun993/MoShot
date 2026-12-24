@@ -172,7 +172,7 @@ import Testing
 
     @Test func givesLargeFilesMoreTimeToClose() {
         #expect(EncoderFeed.finishLimit(bytes: 0) == .seconds(60))
-        #expect(EncoderFeed.finishLimit(bytes: 5_000_000_000) == .seconds(560))
+        #expect(EncoderFeed.finishLimit(bytes: 5_000_000_000) == .seconds(5060))
         #expect(EncoderFeed.finishLimit(bytes: -1) == .seconds(60))
     }
 }

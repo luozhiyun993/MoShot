@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 
 /// Carries out the effects of `SessionStateMachine`: owns the overlay, the capture engine,
 /// the HUD and the result card, and is the only object the rest of the UI sends commands to.
@@ -32,6 +33,10 @@ final class RecordingCoordinator {
     private var countdownTimer: Timer?
     private var tickTimer: Timer?
     private var recordingStart: Date?
+    private var spaceTask: Task<Void, Never>?
+    /// The recording ended by itself because the disk was filling up; the result card says so.
+    private var ranOutOfSpace = false
+    private var freeSpace: @Sendable () -> Int64? = { FileLocations.freeSpaceBytes(at: FileLocations.mastersDirectory) }
     private var sleepObserver: NSObjectProtocol?
 
     init(settings: AppSettings) {
@@ -94,7 +99,7 @@ final class RecordingCoordinator {
             permissionGuide.show()
             return false
         }
-        if let free = FileLocations.freeSpaceBytes(at: FileLocations.mastersDirectory), free < 500_000_000 {
+        if let free = freeSpace(), free < DiskSpace.minimum {
             Log.warning(.record, "not recording: \(free / 1_000_000) MB free")
             alert(title: L10n.lowDiskTitle, message: L10n.lowDiskBody)
             return false
@@ -175,7 +180,7 @@ final class RecordingCoordinator {
         case .presentResult:
             if let master = finishedMaster {
                 finishedMaster = nil
-                resultCard.present(master: master, format: recordingFormat)
+                resultCard.present(master: master, format: recordingFormat, stoppedForSpace: ranOutOfSpace)
             }
 
         case .reportFailure:
@@ -193,6 +198,7 @@ final class RecordingCoordinator {
         }
         recordingFormat = settings.format
         recordingID = UUID()
+        ranOutOfSpace = false
         let wantsAudio = recordingFormat == .mp4
         let request = CaptureRequest(
             displayID: selection.displayID,
@@ -273,6 +279,7 @@ final class RecordingCoordinator {
             self.recordingStart = Date()
             self.hud?.showRecording(limit: limit)
             self.startTicking(limit: limit)
+            self.watchDiskSpace()
             self.notify()
         }
     }
@@ -320,7 +327,20 @@ final class RecordingCoordinator {
         }
     }
 
+    /// Ends the recording while there is still room to complete its file.
+    private func watchDiskSpace() {
+        spaceTask?.cancel()
+        spaceTask = Task { [weak self, freeSpace] in
+            guard let free = await DiskSpace.waitUntilLow(measure: freeSpace), !Task.isCancelled, let self else { return }
+            Log.warning(.record, "stopping the recording: \(free / 1_000_000) MB free")
+            self.ranOutOfSpace = true
+            self.send(.diskSpaceLow)
+        }
+    }
+
     private func stopTicking() {
+        spaceTask?.cancel()
+        spaceTask = nil
         tickTimer?.invalidate()
         tickTimer = nil
         recordingStart = nil
@@ -371,6 +391,18 @@ extension RecordingCoordinator {
 
     func debugConfirmSelection() {
         overlay?.confirm()
+    }
+
+    /// From the given look at the free space on, the disk seems to be nearly full.
+    func debugRunOutOfSpace(atLook number: Int) {
+        let looks = OSAllocatedUnfairLock(initialState: 0)
+        freeSpace = {
+            let look = looks.withLock { count in
+                count += 1
+                return count
+            }
+            return look < number ? DiskSpace.minimum : DiskSpace.minimum - 1
+        }
     }
 }
 #endif

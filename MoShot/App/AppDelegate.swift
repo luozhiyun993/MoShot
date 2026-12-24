@@ -63,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 } else {
                     passed = await SelfTest.run(withAudio: arguments.contains("--audio"))
                 }
+                await SelfTest.waitForEncoder()
                 exit(passed ? 0 : 1)
             }
             return

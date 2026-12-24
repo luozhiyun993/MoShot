@@ -16,6 +16,7 @@ enum SessionEvent: Equatable, Sendable {
     case countdownFinished
     case stop
     case durationLimitReached
+    case diskSpaceLow
     case captureFailed
     case masterFinalized
 }
@@ -64,7 +65,7 @@ struct SessionStateMachine: Equatable, Sendable {
             state = .idle
             return [.cancelCountdown, .abortCapture, .reportFailure]
 
-        case (.recording, .trigger), (.recording, .stop), (.recording, .durationLimitReached):
+        case (.recording, .trigger), (.recording, .stop), (.recording, .durationLimitReached), (.recording, .diskSpaceLow):
             state = .finishing
             return [.finishRecording]
 

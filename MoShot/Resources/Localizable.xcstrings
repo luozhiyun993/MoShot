@@ -3265,6 +3265,23 @@
         }
       }
     },
+    "Stopped because less than 500 MB of disk space is left. What was recorded is kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped because less than 500 MB of disk space is left. What was recorded is kept."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "磁盘剩余空间不足 500 MB，录制已自动停止，已录的内容都保留了。"
+          }
+        }
+      }
+    },
     "Strength": {
       "extractionState": "manual",
       "localizations": {

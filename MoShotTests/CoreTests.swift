@@ -51,6 +51,18 @@ import Testing
         #expect(machine.handle(.durationLimitReached) == [.finishRecording])
     }
 
+    @Test func aDiskThatFillsUpEndsTheRecordingAndKeepsIt() {
+        var machine = SessionStateMachine()
+        _ = machine.handle(.trigger)
+        _ = machine.handle(.selectionConfirmed)
+        // Nothing to keep yet.
+        #expect(machine.handle(.diskSpaceLow).isEmpty)
+        _ = machine.handle(.countdownFinished)
+        #expect(machine.handle(.diskSpaceLow) == [.finishRecording])
+        #expect(machine.handle(.diskSpaceLow).isEmpty)
+        #expect(machine.handle(.masterFinalized) == [.presentResult])
+    }
+
     @Test func triggersAreIgnoredWhileFinishing() {
         var machine = SessionStateMachine()
         _ = machine.handle(.trigger)

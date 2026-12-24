@@ -22,6 +22,23 @@ protocol SampleInput: AnyObject {
 extension AVAssetWriter: SampleWriter {}
 extension AVAssetWriterInput: SampleInput {}
 
+/// The files given up with `abandon` whose encoder has not let go yet.
+///
+/// A process that exits in the meantime takes a hanging encoder down with it, and that can crash the
+/// whole Mac. The self-tests, which quit by themselves, therefore wait.
+enum AbandonedFiles {
+    fileprivate static let group = DispatchGroup()
+
+    static var areGone: Bool { group.wait(timeout: .now()) == .success }
+
+    /// With an encoder that hangs this may never return.
+    static func wait() async {
+        await withCheckedContinuation { continuation in
+            group.notify(queue: .global()) { continuation.resume() }
+        }
+    }
+}
+
 /// Why a file could not be closed.
 enum WriterFailure: Error {
     /// The writer gave up by itself, for this reason.
@@ -48,7 +65,9 @@ extension SampleWriter {
         let (outcome, report) = AsyncStream.makeStream(of: Bool.self)
         let writer = UncheckedSendable<any SampleWriter>(self)
         Task.detached {
-            await writer.value.finishWriting()
+            if writer.value.status == .writing {
+                await writer.value.finishWriting()
+            }
             report.yield(true)
         }
         // This clock stops while the Mac sleeps, so closing the lid does not use up the limit.
@@ -59,8 +78,9 @@ extension SampleWriter {
         defer { timer.cancel() }
         let finished = await outcome.first { _ in true }
         try Task.checkCancellation()
-        guard finished == true else { throw WriterFailure.stalled }
-        guard status == .completed else { throw WriterFailure.stopped(failureReason) }
+        // Also when the limit ran out at the very moment the file was done.
+        if status == .completed { return }
+        throw finished == true ? WriterFailure.stopped(failureReason) : WriterFailure.stalled
     }
 
     /// Stops writing and deletes the file. Cancelling blocks until the encoder has let go, which one
@@ -68,7 +88,7 @@ extension SampleWriter {
     /// - Parameter first: something else to stop before that.
     func abandon(file: URL, first: @escaping @Sendable () -> Void = {}) {
         let writer = UncheckedSendable<any SampleWriter>(self)
-        DispatchQueue.global(qos: .utility).async {
+        DispatchQueue.global(qos: .utility).async(group: AbandonedFiles.group) {
             first()
             if writer.value.status == .writing {
                 writer.value.cancelWriting()

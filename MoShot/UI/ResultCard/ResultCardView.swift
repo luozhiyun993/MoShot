@@ -42,6 +42,12 @@ struct ResultCardView: View {
                         .monospacedDigit()
                         .lineLimit(2)
                 }
+                if model.stoppedForSpace {
+                    Label(L10n.stoppedForSpace, systemImage: "externaldrive.badge.exclamationmark")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             HStack(spacing: 8) {

@@ -10,6 +10,7 @@ https://github.com/user-attachments/assets/c8626d36-2fd9-40f0-9f4c-ef578ea73195
 
 - `⌃⌘R` 唤起选区：拖拽框选、单击选窗口、空格选整块屏幕，方向键微调
 - 倒计时后开始录制，再按一次 `⌃⌘R`、点控制条或点菜单栏图标停止
+- 录制中磁盘剩余不足 500 MB 时自动停止，保留已录的内容
 - 每次录制保留一份母带，GIF 和 MP4 可以在结果卡片上随时切换，不用重录
 - GIF 只编码发生变化的区域，静止画面不占体积；超出体积预算自动降一档
 - 结果卡片：点「复制」只把文件引用放进剪贴板，或把预览图直接拖进聊天窗口
@@ -151,7 +152,7 @@ $APP --self-test --audio    # 同上，并录系统声音
 $APP --self-test --ocr      # 画一张中英混排的图，识别后和原文比对
 $APP --self-test --scroll   # 打开一个自动滚动的长页面，拼成长截图后和整页逐行比对；加 --window 只采集这个窗口
 $APP --self-test --diagnostics  # 用本机真实的日志和崩溃报告生成诊断包，列出内容，检查里面没有用户名和主目录路径
-$APP --ui-demo              # 自动走一遍 框选 → 倒计时 → 录制 → 结果卡片
+$APP --ui-demo              # 自动走一遍 框选 → 倒计时 → 录制 → 结果卡片；加 --ui-low-disk 模拟录制两秒后磁盘快满
 $APP --ui-trace             # 正常运行，并把界面事件打印到标准输出
 $APP --ui-shot annotate     # 打开截图遮罩并停在某一步：hover、select、annotate、pin、pinrec、
                             # ocr、ocrpanel、ocrtool、scrollidle、scroll、scrollsave、

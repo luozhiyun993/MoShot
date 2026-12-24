@@ -20,10 +20,13 @@ final class FakeWriter: SampleWriter, @unchecked Sendable {
 
     private let state = OSAllocatedUnfairLock(uncheckedState: State())
     let ending: Ending
+    /// Cancelling blocks until this is signalled, or for five seconds.
+    let cancelGate: DispatchSemaphore?
     let error: (any Error)? = CocoaError(.fileWriteOutOfSpace)
 
-    init(ending: Ending = .completes) {
+    init(ending: Ending = .completes, cancelGate: DispatchSemaphore? = nil) {
         self.ending = ending
+        self.cancelGate = cancelGate
     }
 
     var status: AVAssetWriter.Status {
@@ -47,6 +50,7 @@ final class FakeWriter: SampleWriter, @unchecked Sendable {
 
     func cancelWriting() {
         note("cancel")
+        _ = cancelGate?.wait(timeout: .now() + 5)
         status = .cancelled
     }
 

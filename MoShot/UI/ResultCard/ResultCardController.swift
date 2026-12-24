@@ -23,10 +23,10 @@ final class ResultCardController {
     }
 
     /// Shows a card for `master`, replacing any card already on screen.
-    func present(master: MasterRecording, format: OutputFormat) {
+    func present(master: MasterRecording, format: OutputFormat, stoppedForSpace: Bool) {
         dismiss(animated: false)
 
-        let model = ResultCardModel(master: master, format: format, settings: settings)
+        let model = ResultCardModel(master: master, format: format, stoppedForSpace: stoppedForSpace, settings: settings)
         model.onClose = { [weak self] in self?.dismiss(animated: true) }
         self.model = model
 

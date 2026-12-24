@@ -12,6 +12,8 @@ final class ResultCardModel: ObservableObject {
     }
 
     let master: MasterRecording
+    /// The recording ended by itself because the disk was filling up.
+    let stoppedForSpace: Bool
     private let settings: AppSettings
 
     @Published private(set) var phase: Phase = .exporting(0)
@@ -26,8 +28,9 @@ final class ResultCardModel: ObservableObject {
     private var finished: [OutputFormat: ExportResult] = [:]
     private var dismissTimer: Timer?
 
-    init(master: MasterRecording, format: OutputFormat, settings: AppSettings) {
+    init(master: MasterRecording, format: OutputFormat, stoppedForSpace: Bool, settings: AppSettings) {
         self.master = master
+        self.stoppedForSpace = stoppedForSpace
         self.format = format
         self.settings = settings
     }

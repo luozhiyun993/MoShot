@@ -12,8 +12,8 @@ import Testing
         var master: MasterWriter
         var picture: CVPixelBuffer
 
-        init(ending: FakeWriter.Ending = .completes) throws {
-            let writer = FakeWriter(ending: ending)
+        init(ending: FakeWriter.Ending = .completes, cancelGate: DispatchSemaphore? = nil) throws {
+            let writer = FakeWriter(ending: ending, cancelGate: cancelGate)
             self.writer = writer
             video = FakeInput(writer: writer)
             sound = FakeInput(writer: writer)
@@ -132,6 +132,23 @@ import Testing
         #expect(result == .writerFailed)
     }
 
+    /// The limit and the end can come at the same moment. The recording is there, so it counts.
+    @Test func keepsAFileThatIsDoneWhenTheLimitRunsOut() async throws {
+        let setup = try Setup(ending: .never)
+        defer { setup.writer.letGo() }
+        setup.show(at: 10)
+        try setup.stop(at: 12)
+        let closing = Task { [master = UncheckedSendable(setup.master)] in
+            try await master.value.close(limit: .seconds(1))
+        }
+        while !setup.writer.calls.contains("finish") {
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        setup.writer.status = .completed
+        let result = await outcome { try await closing.value }
+        #expect(result == .done)
+    }
+
     @Test func givesUpOnAFileThatNeverCloses() async throws {
         let setup = try Setup(ending: .never)
         defer { setup.writer.letGo() }
@@ -147,10 +164,15 @@ import Testing
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).mp4")
         try Data([1]).write(to: file)
         defer { try? FileManager.default.removeItem(at: file) }
-        let setup = try Setup()
+        let gate = DispatchSemaphore(value: 0)
+        let setup = try Setup(cancelGate: gate)
         setup.show(at: 10)
         setup.master.abandon(file: file)
+        // Not waiting: the writer has not let go yet, so its file is still there.
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        #expect(!AbandonedFiles.areGone)
         setup.show(at: 11)
+        gate.signal()
         while FileManager.default.fileExists(atPath: file.path) {
             try await Task.sleep(for: .milliseconds(2))
         }
