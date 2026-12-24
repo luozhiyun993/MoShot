@@ -14,8 +14,8 @@ enum UpdateInstaller {
 
     /// Why the running copy is not replaced in place; the release page is offered instead.
     enum Blocker: Equatable, Sendable {
-        /// Signed with a certificate, which a development build is. The release is ad-hoc signed:
-        /// putting it in place would change the signature and lose permissions that would have stayed.
+        /// Signed with a certificate other than MoShot's, which a development build is. Putting a
+        /// release in place would change the signature and lose permissions that would have stayed.
         case ownSignature
         /// macOS runs a quarantined app that was never moved from a read-only copy elsewhere.
         case translocated
@@ -24,14 +24,14 @@ enum UpdateInstaller {
         case noArchive
     }
 
-    static func blocker(for bundle: URL, release: ReleaseInfo, isAdHocSigned: Bool) -> Blocker? {
+    static func blocker(for bundle: URL, release: ReleaseInfo, signer: CodeSigner) -> Blocker? {
         if release.archive == nil {
             return .noArchive
         }
         if bundle.path.contains("/AppTranslocation/") {
             return .translocated
         }
-        if !isAdHocSigned {
+        if signer == .other {
             return .ownSignature
         }
         let manager = FileManager.default
@@ -39,18 +39,6 @@ enum UpdateInstaller {
             return .folderNotWritable
         }
         return nil
-    }
-
-    /// Whether the app at `bundle` carries an ad-hoc signature, as the released builds do.
-    /// `false` also when it has no signature that can be read.
-    static func isAdHocSigned(_ bundle: URL) -> Bool {
-        var code: SecStaticCode?
-        guard SecStaticCodeCreateWithPath(bundle as CFURL, [], &code) == errSecSuccess, let code else { return false }
-        var information: CFDictionary?
-        guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &information) == errSecSuccess,
-              let flags = (information as? [String: Any])?[kSecCodeInfoFlags as String] as? UInt32
-        else { return false }
-        return flags & SecCodeSignatureFlags.adhoc.rawValue != 0
     }
 
     // MARK: - Download
@@ -201,8 +189,14 @@ enum UpdateInstaller {
 
     private static let unpackLimit: TimeInterval = 120
 
-    /// Checks that the unpacked app is the MoShot that was announced and that its signature holds.
-    static func verify(_ app: URL, bundleIdentifier: String, version: AppVersion) throws(UpdateError) {
+    /// Checks that the unpacked app is the MoShot that was announced, that its signature holds and
+    /// that MoShot's release certificate made it. The checksum only says that this is the file on
+    /// GitHub; the certificate says that it comes from whoever holds the key.
+    /// - Parameter requirement: what the signature has to satisfy. Only tests, which have no
+    ///   release at hand, ask for something else.
+    static func verify(
+        _ app: URL, bundleIdentifier: String, version: AppVersion, requirement: SecRequirement? = CodeSigner.releaseRequirement
+    ) throws(UpdateError) {
         guard let bundle = Bundle(url: app), let info = bundle.infoDictionary else {
             throw .invalidPackage("no Info.plist")
         }
@@ -216,8 +210,15 @@ enum UpdateInstaller {
         guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code else {
             throw .invalidPackage("the signature cannot be read")
         }
+        // Without a requirement any signature would do, so its absence is a refusal too.
+        guard let requirement else {
+            throw .invalidPackage("there is no certificate to check it against")
+        }
         let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate | kSecCSCheckNestedCode)
-        let status = SecStaticCodeCheckValidity(code, flags, nil)
+        let status = SecStaticCodeCheckValidity(code, flags, requirement)
+        if status == errSecCSReqFailed {
+            throw .wrongSigner
+        }
         guard status == errSecSuccess else {
             throw .invalidPackage("the signature does not hold (\(status))")
         }

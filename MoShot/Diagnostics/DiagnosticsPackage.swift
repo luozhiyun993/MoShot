@@ -1,6 +1,5 @@
 import AppKit
 import Foundation
-import Security
 import SystemConfiguration
 
 /// Takes what identifies the user out of text that is about to leave the Mac.
@@ -140,7 +139,7 @@ extension DiagnosticsSummary {
         }
         return DiagnosticsSummary(
             appVersion: "\(version) (\(build), \(configuration), \(architecture))",
-            signing: signing,
+            signing: signing(CodeSigner.running),
             system: SystemInfo.osVersion,
             model: SystemInfo.string("hw.model"),
             chip: SystemInfo.string("machdep.cpu.brand_string"),
@@ -166,20 +165,13 @@ extension DiagnosticsSummary {
         #endif
     }
 
-    /// Whether this copy is ad-hoc signed. That decides if macOS keeps its permissions across updates.
-    private static var signing: String {
-        var code: SecCode?
-        var staticCode: SecStaticCode?
-        var information: CFDictionary?
-        guard SecCodeCopySelf([], &code) == errSecSuccess, let code,
-              SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode,
-              SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &information) == errSecSuccess,
-              let values = information as? [String: Any]
-        else { return "unknown" }
-        if let flags = values[kSecCodeInfoFlags as String] as? UInt32, flags & SecCodeSignatureFlags.adhoc.rawValue != 0 {
-            return "ad-hoc"
+    /// How this copy is signed. That decides if macOS keeps its permissions across updates.
+    private static func signing(_ signer: CodeSigner) -> String {
+        switch signer {
+        case .adHoc: "ad-hoc"
+        case .release: "release certificate"
+        case .other: "another certificate"
         }
-        return values[kSecCodeInfoTeamIdentifier as String] == nil ? "signed, no team" : "signed with a developer identity"
     }
 }
 

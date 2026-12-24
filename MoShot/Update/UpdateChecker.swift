@@ -72,6 +72,8 @@ enum UpdateError: Error, Equatable {
     case unexpectedAnswer(String)
     case checksumMismatch
     case invalidPackage(String)
+    /// The package is a MoShot, but someone else signed it.
+    case wrongSigner
     case cannotReplace(String)
     case cannotLaunch(String)
     /// The update failed and the app could not be put back either: the path is where it is kept.
@@ -85,6 +87,7 @@ enum UpdateError: Error, Equatable {
         case .unexpectedAnswer: L10n.updateUnexpectedAnswer
         case .checksumMismatch: L10n.updateChecksumMismatch
         case .invalidPackage: L10n.updateInvalidPackage(version?.description ?? "")
+        case .wrongSigner: L10n.updateWrongSigner(version?.description ?? "")
         case .cannotReplace(let reason): L10n.updateCannotReplace(reason)
         case .cannotLaunch(let reason): L10n.updateCannotLaunch(reason)
         case .stranded(let path): L10n.updateStranded(path)
@@ -99,6 +102,7 @@ enum UpdateError: Error, Equatable {
         case .unexpectedAnswer(let detail): "unexpected answer: \(detail)"
         case .checksumMismatch: "the download does not match the published checksum"
         case .invalidPackage(let detail): "invalid package: \(detail)"
+        case .wrongSigner: "the package is not signed with the release certificate"
         case .cannotReplace(let reason): "could not replace the app: \(reason)"
         case .cannotLaunch(let reason): "could not launch the new version: \(reason)"
         case .stranded(let path): "the previous app could not be put back; it is kept in \(Log.tidy(path))"

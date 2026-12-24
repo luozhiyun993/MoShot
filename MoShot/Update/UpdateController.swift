@@ -36,7 +36,7 @@ final class UpdateController: ObservableObject {
     private let session: URLSession
     private let bundle: URL
     private let currentVersion: AppVersion
-    private var isAdHocSigned: Bool
+    private var signer: CodeSigner
     /// A recording, a screenshot or a result that is not saved yet; the app does not restart under it.
     var isBusy: () -> Bool = { false }
 
@@ -66,7 +66,7 @@ final class UpdateController: ObservableObject {
         self.source = source
         bundle = Bundle.main.bundleURL
         currentVersion = AppVersion.current ?? AppVersion("0")!
-        isAdHocSigned = UpdateInstaller.isAdHocSigned(Bundle.main.bundleURL)
+        signer = .running
         // No cookies and no cache on disk: a check leaves nothing behind.
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
@@ -87,7 +87,7 @@ final class UpdateController: ObservableObject {
 
     /// Why the running copy offers the release page and not an installation.
     var blocker: UpdateInstaller.Blocker? {
-        release.flatMap { UpdateInstaller.blocker(for: bundle, release: $0, isAdHocSigned: isAdHocSigned) }
+        release.flatMap { UpdateInstaller.blocker(for: bundle, release: $0, signer: signer) }
     }
 
     var userAgent: String {
@@ -291,7 +291,8 @@ final class UpdateController: ObservableObject {
     private func confirmInstall(of release: ReleaseInfo) -> Bool {
         let alert = NSAlert()
         alert.messageText = L10n.updateConfirmTitle(release.version.description)
-        alert.informativeText = L10n.updateConfirmBody
+        // Permissions given to an ad-hoc signed copy do not carry over; those of a release do.
+        alert.informativeText = signer == .release ? L10n.updateConfirmBody : L10n.updateConfirmBodyRenewing
         alert.addButton(withTitle: L10n.updateAndRestart)
         alert.addButton(withTitle: L10n.cancel)
         NSApp.activate(ignoringOtherApps: true)
@@ -410,8 +411,8 @@ final class UpdateController: ObservableObject {
             sha256: String(repeating: "0", count: 64)
         )
         let release = ReleaseInfo(version: AppVersion("9.9.9")!, page: UpdateSource.releasesPage, archive: archive)
-        // A development build is signed with a certificate; the samples show what a release shows.
-        isAdHocSigned = name != "ownsignature"
+        // A development build is not signed like a release; the samples show what a release shows.
+        signer = name == "ownsignature" ? .other : .release
         switch name {
         case "checking": state = .checking
         case "uptodate": state = .upToDate

@@ -6,22 +6,43 @@ import ServiceManagement
 @MainActor
 enum PermissionManager {
     private static let hadScreenRecordingAccessKey = "hadScreenRecordingAccess"
+    /// Who had signed the copy that last had the permission. Not there before 0.3.5.
+    private static let screenRecordingHolderKey = "screenRecordingAccessSigner"
     private static var didResetScreenRecordingEntry = false
 
     static var hasScreenRecordingAccess: Bool {
         let granted = CGPreflightScreenCaptureAccess()
         // Remembered so that losing the permission later can be told apart from never having had it.
-        if granted, !UserDefaults.standard.bool(forKey: hadScreenRecordingAccessKey) {
-            UserDefaults.standard.set(true, forKey: hadScreenRecordingAccessKey)
+        if granted {
+            let defaults = UserDefaults.standard
+            if !defaults.bool(forKey: hadScreenRecordingAccessKey) {
+                defaults.set(true, forKey: hadScreenRecordingAccessKey)
+            }
+            if defaults.string(forKey: screenRecordingHolderKey) != CodeSigner.running.rawValue {
+                defaults.set(CodeSigner.running.rawValue, forKey: screenRecordingHolderKey)
+            }
         }
         return granted
     }
 
-    /// MoShot had the permission once and no longer has it. With an ad-hoc signature this is what an
-    /// update does: macOS ties the permission to one build, while System Settings keeps showing the
-    /// old switch turned on, so turning it on again changes nothing.
+    /// MoShot had the permission once and no longer has it. This is what an update of an ad-hoc signed
+    /// copy does, the one to the first release with a certificate included: macOS ties the permission
+    /// to one build, while System Settings keeps showing the old switch turned on, so turning it on
+    /// again changes nothing.
     static var screenRecordingAccessWasLost: Bool {
-        !hasScreenRecordingAccess && UserDefaults.standard.bool(forKey: hadScreenRecordingAccessKey)
+        let defaults = UserDefaults.standard
+        return !hasScreenRecordingAccess && accessWasLost(
+            hadAccess: defaults.bool(forKey: hadScreenRecordingAccessKey),
+            holder: defaults.string(forKey: screenRecordingHolderKey).flatMap(CodeSigner.init), running: .running
+        )
+    }
+
+    /// Whether a permission that is gone was lost to a change of signature. A release that takes
+    /// over from a release keeps it, so there it is gone because someone switched it off, and the
+    /// ordinary way to turn it on is the right one.
+    /// - Parameter holder: who had signed the copy that last had the permission, if that is known.
+    nonisolated static func accessWasLost(hadAccess: Bool, holder: CodeSigner?, running: CodeSigner) -> Bool {
+        hadAccess && !(running == .release && holder == .release)
     }
 
     /// Clears MoShot's entry in the Screen Recording list, asks again and opens System Settings, so

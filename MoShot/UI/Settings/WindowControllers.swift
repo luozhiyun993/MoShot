@@ -90,6 +90,12 @@ struct PermissionGuideView: View {
     var onRestart: () -> Void
     var onLater: () -> Void
 
+    /// A copy signed with the release certificate only gets here after it replaced one that was
+    /// not, so this is the last time.
+    private var lostBody: String {
+        CodeSigner.running == .release ? L10n.permissionLostBodyLastTime : L10n.permissionLostBody
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
@@ -100,7 +106,7 @@ struct PermissionGuideView: View {
                     .font(.title3.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(accessWasLost ? L10n.permissionLostBody : L10n.permissionBody)
+            Text(accessWasLost ? lostBody : L10n.permissionBody)
                 .fixedSize(horizontal: false, vertical: true)
             Text(accessWasLost ? L10n.permissionLostSteps : L10n.permissionSteps)
                 .foregroundStyle(.secondary)

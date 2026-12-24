@@ -117,6 +117,7 @@ enum L10n {
     static var permissionBody: String { tr("MoShot records only the region you select, and everything stays on this Mac.") }
     static var permissionSteps: String { tr("1. Open System Settings → Privacy & Security → Screen & System Audio Recording\n2. Turn on MoShot\n3. Restart MoShot") }
     static var permissionLostTitle: String { tr("MoShot needs Screen Recording permission again") }
+    static var permissionLostBodyLastTime: String { tr("The permission belongs to an earlier version of MoShot with a different signature. It no longer works, even though the switch in System Settings stays on, and turning the switch off and on again does not help. Renew it once; from this version on, updates keep it.") }
     static var permissionLostBody: String { tr("macOS ties the permission to one build of MoShot. After an update it stops working, even though the switch in System Settings stays on, and turning the switch off and on again does not help.") }
     static var permissionLostSteps: String { tr("1. Click Renew Permission: MoShot clears its old entry and asks again\n2. Allow MoShot in the prompt or in System Settings\n3. Restart MoShot") }
     static var permissionStuckHint: String { tr("Already turned on but still asked?") }
@@ -134,7 +135,8 @@ enum L10n {
     static var openDownloadPage: String { tr("Open Download Page") }
     static var autoCheckUpdates: String { tr("Check for updates automatically") }
     static var autoCheckUpdatesNote: String { tr("When this is on, MoShot asks GitHub once a day whether there is a new version. The request carries MoShot’s version number and nothing about you or this Mac. When it is off, MoShot goes online only when you click Check for Updates.") }
-    static var updateConfirmBody: String { tr("MoShot downloads the new version, replaces itself and restarts; pinned pictures are closed by the restart. After an update macOS asks for the Screen Recording permission again: the next time you record or take a screenshot, click Renew Permission in the window that appears.") }
+    static var updateConfirmBody: String { tr("MoShot downloads the new version, replaces itself and restarts; pinned pictures are closed by the restart.") }
+    static var updateConfirmBodyRenewing: String { tr("MoShot downloads the new version, replaces itself and restarts; pinned pictures are closed by the restart. After an update macOS asks for the Screen Recording permission again: the next time you record or take a screenshot, click Renew Permission in the window that appears.") }
     static var updateAndRestart: String { tr("Update and Restart") }
     static var updateBusy: String { tr("Finish the recording or screenshot and close the result card first, then update.") }
     static var updateBlockedOwnSignature: String { tr("This copy is signed with your own certificate, and replacing it would change the signature. Download or build the new version yourself.") }
@@ -163,6 +165,10 @@ enum L10n {
 
     static func updateOffline(_ reason: String) -> String {
         String(format: tr("Could not reach GitHub: %@"), reason)
+    }
+
+    static func updateWrongSigner(_ version: String) -> String {
+        String(format: tr("The MoShot %@ package is not signed with MoShot’s certificate, so it was not installed. Do not download and open it yourself either; see first whether the release page explains it."), version)
     }
 
     static func updateInvalidPackage(_ version: String) -> String {

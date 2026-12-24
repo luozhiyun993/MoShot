@@ -144,7 +144,8 @@ enum SyntheticMaster {
     }
 }
 
-@Suite struct ExportPipelineTests {
+// A stalled encoder would otherwise hang the whole run without naming the test.
+@Suite(.timeLimit(.minutes(1))) struct ExportPipelineTests {
     private func outputDirectory() throws -> URL {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("MoShotTests-\(UUID().uuidString)", isDirectory: true)

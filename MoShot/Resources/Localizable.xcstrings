@@ -1565,6 +1565,23 @@
         }
       }
     },
+    "MoShot downloads the new version, replaces itself and restarts; pinned pictures are closed by the restart.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MoShot downloads the new version, replaces itself and restarts; pinned pictures are closed by the restart."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MoShot 会下载新版本、替换自己并重新启动，屏幕上的贴图会随重启关闭。"
+          }
+        }
+      }
+    },
     "MoShot downloads the new version, replaces itself and restarts; pinned pictures are closed by the restart. After an update macOS asks for the Screen Recording permission again: the next time you record or take a screenshot, click Renew Permission in the window that appears.": {
       "extractionState": "manual",
       "localizations": {
@@ -3418,6 +3435,23 @@
         }
       }
     },
+    "The MoShot %@ package is not signed with MoShot’s certificate, so it was not installed. Do not download and open it yourself either; see first whether the release page explains it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The MoShot %@ package is not signed with MoShot’s certificate, so it was not installed. Do not download and open it yourself either; see first whether the release page explains it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MoShot %@ 的安装包不是用 MoShot 的证书签名的，所以没有安装。也不要自己下载来打开，先到下载页看看有没有说明。"
+          }
+        }
+      }
+    },
     "The diagnostics package holds MoShot's log, its recent crash reports, and this Mac's model, macOS version, display layout and MoShot settings. It has no screen content, recognized text or window titles, and it only leaves this Mac when you send it yourself.": {
       "extractionState": "manual",
       "localizations": {
@@ -3482,6 +3516,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "新版本无法启动（%@），已恢复原来的版本。"
+          }
+        }
+      }
+    },
+    "The permission belongs to an earlier version of MoShot with a different signature. It no longer works, even though the switch in System Settings stays on, and turning the switch off and on again does not help. Renew it once; from this version on, updates keep it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The permission belongs to an earlier version of MoShot with a different signature. It no longer works, even though the switch in System Settings stays on, and turning the switch off and on again does not help. Renew it once; from this version on, updates keep it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原来的授权属于签名不同的旧版本。系统设置里的开关虽然还开着，权限却已经失效，来回拨开关也没用。重新授权一次即可，从这个版本起，更新后授权会保留。"
           }
         }
       }

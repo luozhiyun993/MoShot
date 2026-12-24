@@ -73,7 +73,7 @@ struct SelectionToolbar: View {
     }
 
     /// The switch can be on while the permission is not there: macOS forgets the permission of an
-    /// ad-hoc signed app with every update, and the user can take it away in System Settings.
+    /// ad-hoc signed copy when it is updated, and the user can take it away in System Settings.
     /// The recording would then be silent without a word, so this asks, or turns the switch off.
     private func checkMicrophone() async {
         guard settings.format == .mp4 else { return }

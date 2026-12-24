@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 extension SelfTest {
     static let updateArgument = "--update"
@@ -78,9 +79,12 @@ extension SelfTest {
                 return false
             }
             log("release: \(release.version), \(archive.name), \(archive.size) bytes, sha256 \(archive.sha256.prefix(12))…")
-            let blocker = UpdateInstaller.blocker(for: installed, release: release, isAdHocSigned: true)
+            let blocker = UpdateInstaller.blocker(for: installed, release: release, signer: .release)
             log("can replace the stand-in: \(blocker.map { "no, \($0)" } ?? "yes")")
-            log("this app is ad-hoc signed: \(UpdateInstaller.isAdHocSigned(Bundle.main.bundleURL))")
+            // The package is a copy of this app. Unless that is a release, it cannot satisfy what a
+            // real update asks for, and is held against its own signature instead.
+            let requirement = CodeSigner.running == .release ? CodeSigner.releaseRequirement : ownRequirement()
+            log("this app is signed by: \(CodeSigner.running)")
 
             let staging = try UpdateInstaller.makeStagingFolder(for: installed)
             // Whatever goes wrong below, the copy of the app in there does not stay behind.
@@ -91,7 +95,7 @@ extension SelfTest {
             }
             log("download: \(steps.count) progress reports, last \(steps.last)")
             let app = try UpdateInstaller.unpack(downloaded, in: staging)
-            try UpdateInstaller.verify(app, bundleIdentifier: identifier, version: release.version)
+            try UpdateInstaller.verify(app, bundleIdentifier: identifier, version: release.version, requirement: requirement)
             log("unpacked and verified: \(identifier) \(release.version), signature holds")
 
             // 3. A package that was changed after signing is refused.
@@ -104,14 +108,26 @@ extension SelfTest {
             let plist = tamperedApp.appendingPathComponent("Contents/Resources/extra.txt")
             try Data("added after signing".utf8).write(to: plist)
             do {
-                try UpdateInstaller.verify(tamperedApp, bundleIdentifier: identifier, version: release.version)
+                try UpdateInstaller.verify(tamperedApp, bundleIdentifier: identifier, version: release.version, requirement: requirement)
             } catch {
                 tamperedRefused = true
             }
             log("changed after signing: \(tamperedRefused ? "refused" : "ACCEPTED")")
+            // The same with a signature that holds, but that anyone could have made.
+            var strangerRefused = false
+            guard run("/usr/bin/codesign", ["--force", "--sign", "-", tamperedApp.path]) else {
+                log("FAILED: could not sign the changed copy")
+                return false
+            }
+            do {
+                try UpdateInstaller.verify(tamperedApp, bundleIdentifier: identifier, version: release.version)
+            } catch UpdateError.wrongSigner {
+                strangerRefused = true
+            }
+            log("signed again without the certificate: \(strangerRefused ? "refused" : "ACCEPTED")")
             var wrongVersionRefused = false
             do {
-                try UpdateInstaller.verify(app, bundleIdentifier: identifier, version: AppVersion("99.0")!)
+                try UpdateInstaller.verify(app, bundleIdentifier: identifier, version: AppVersion("99.0")!, requirement: requirement)
             } catch {
                 wrongVersionRefused = true
             }
@@ -130,8 +146,8 @@ extension SelfTest {
             let removed = UpdateInstaller.removeStagingFolder(at: staging.path) && !manager.fileExists(atPath: staging.path)
             log("clean-up: \(removed ? "nothing left" : "LEFT BEHIND \(staging.path)")")
 
-            let passed = refused && blocker == nil && steps.count > 0 && steps.last == 1 && tamperedRefused && wrongVersionRefused
-                && replaced && restored && removed
+            let passed = refused && blocker == nil && steps.count > 0 && steps.last == 1 && tamperedRefused && strangerRefused
+                && wrongVersionRefused && replaced && restored && removed
             log(passed ? "PASSED" : "FAILED")
             return passed
         } catch let error as UpdateError {
@@ -154,6 +170,16 @@ extension SelfTest {
 
         var count: Int { lock.withLock { values.count } }
         var last: Double { lock.withLock { values.last ?? -1 } }
+    }
+
+    /// What macOS holds this app's permissions against: the running build itself when it is ad-hoc signed.
+    private static func ownRequirement() -> SecRequirement? {
+        var code: SecStaticCode?
+        var requirement: SecRequirement?
+        guard SecStaticCodeCreateWithPath(Bundle.main.bundleURL as CFURL, [], &code) == errSecSuccess, let code,
+              SecCodeCopyDesignatedRequirement(code, [], &requirement) == errSecSuccess
+        else { return nil }
+        return requirement
     }
 
     private static func run(_ tool: String, _ arguments: [String]) -> Bool {

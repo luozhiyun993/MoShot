@@ -1,4 +1,5 @@
 // Shared build settings. Signing defaults to ad-hoc so the project builds on any Mac.
+// Releases are signed by scripts/build-app.sh with a certificate of their own.
 //
 // macOS ties the Screen Recording permission to the code signature, and an ad-hoc
 // signature changes on every build. To keep the permission between builds, create

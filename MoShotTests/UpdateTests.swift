@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import Security
 import Testing
 @testable import MoShot
 
@@ -33,7 +34,7 @@ private func temporaryDirectory() -> URL {
     }
 }
 
-@Suite struct UpdateCheckerTests {
+@Suite(.timeLimit(.minutes(1))) struct UpdateCheckerTests {
     /// What GitHub answered for 0.3.3, cut down to the fields that are read and a few that are not.
     private func release(
         tag: String = "v0.3.3", page: String = "https://github.com/luozhiyun993/MoShot/releases/tag/v0.3.3",
@@ -138,7 +139,7 @@ private func temporaryDirectory() -> URL {
     }
 }
 
-@Suite struct UpdateInstallerTests {
+@Suite(.timeLimit(.minutes(1))) struct UpdateInstallerTests {
     private func archive(for file: URL, sha256: String? = nil, size: Int? = nil) throws -> ReleaseInfo.Archive {
         let length = (try FileManager.default.attributesOfItem(atPath: file.path))[.size] as? Int ?? 0
         return ReleaseInfo.Archive(
@@ -267,6 +268,12 @@ private func temporaryDirectory() -> URL {
         }
     }
 
+    private func requirement(_ text: String) throws -> SecRequirement {
+        var requirement: SecRequirement?
+        #expect(SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess)
+        return try #require(requirement)
+    }
+
     private func sign(_ app: URL) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
@@ -285,8 +292,9 @@ private func temporaryDirectory() -> URL {
         try Data("first".utf8).write(to: app.appendingPathComponent("Contents/Resources/note.txt"))
         try sign(app)
         let version = try #require(AppVersion("1.2.3"))
-        try UpdateInstaller.verify(app, bundleIdentifier: "io.github.luozhiyun993.moshot", version: version)
-        #expect(UpdateInstaller.isAdHocSigned(app))
+        // Any signature will do here; whose it has to be is the next test.
+        let any = try requirement("identifier MoShot or identifier \"io.github.luozhiyun993.moshot\"")
+        try UpdateInstaller.verify(app, bundleIdentifier: "io.github.luozhiyun993.moshot", version: version, requirement: any)
 
         // Signed, so these two can only be refused for the reason they name.
         #expect(invalidPackage(containing: "not com.example.other") {
@@ -297,9 +305,33 @@ private func temporaryDirectory() -> URL {
         })
 
         try Data("second".utf8).write(to: app.appendingPathComponent("Contents/Resources/note.txt"))
-        #expect(invalidPackage(containing: "signature") {
-            try UpdateInstaller.verify(app, bundleIdentifier: "io.github.luozhiyun993.moshot", version: version)
+        #expect(invalidPackage(containing: "signature does not hold") {
+            try UpdateInstaller.verify(app, bundleIdentifier: "io.github.luozhiyun993.moshot", version: version, requirement: any)
         })
+    }
+
+    @Test func verifyRefusesASignatureThatIsNotTheReleaseCertificate() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let app = directory.appendingPathComponent("MoShot.app")
+        try makeApp(at: app)
+        try sign(app)
+        let version = try #require(AppVersion("1.2.3"))
+        #expect(CodeSigner(of: app) == .adHoc)
+        #expect(throws: UpdateError.wrongSigner) {
+            try UpdateInstaller.verify(app, bundleIdentifier: "io.github.luozhiyun993.moshot", version: version)
+        }
+        #expect(invalidPackage(containing: "no certificate to check it against") {
+            try UpdateInstaller.verify(app, bundleIdentifier: "io.github.luozhiyun993.moshot", version: version, requirement: nil)
+        })
+    }
+
+    @Test func tellsWhoSignedAnApp() throws {
+        #expect(CodeSigner.releaseCertificate.count == 40)
+        #expect(CodeSigner.releaseRequirement != nil)
+        // Signed by Apple: a certificate, but not MoShot's.
+        #expect(CodeSigner(of: URL(fileURLWithPath: "/System/Applications/Calculator.app")) == .other)
+        #expect(CodeSigner(of: URL(fileURLWithPath: "/nowhere/MoShot.app")) == .other)
     }
 
     @Test func verifyRefusesAnotherAppAnotherVersionAndNoSignature() throws {
@@ -316,10 +348,11 @@ private func temporaryDirectory() -> URL {
         })
         // The right app and version, but what it holds is not what a signature covers: the
         // program in it was signed on its own, as something else.
-        #expect(invalidPackage(containing: "signature") {
-            try UpdateInstaller.verify(app, bundleIdentifier: "io.github.luozhiyun993.moshot", version: version)
+        let apple = try requirement("anchor apple")
+        #expect(invalidPackage(containing: "signature does not hold") {
+            try UpdateInstaller.verify(app, bundleIdentifier: "io.github.luozhiyun993.moshot", version: version, requirement: apple)
         })
-        #expect(!UpdateInstaller.isAdHocSigned(app))
+        #expect(CodeSigner(of: app) == .other)
     }
 
     @Test func swapPutsTheNewAppInPlaceAndKeepsTheOld() throws {
@@ -457,18 +490,33 @@ private func temporaryDirectory() -> URL {
         let version = try #require(AppVersion("2.0"))
         let release = ReleaseInfo(version: version, page: page, archive: archive)
 
-        #expect(UpdateInstaller.blocker(for: app, release: release, isAdHocSigned: true) == nil)
-        #expect(UpdateInstaller.blocker(for: app, release: release, isAdHocSigned: false) == .ownSignature)
+        #expect(UpdateInstaller.blocker(for: app, release: release, signer: .release) == nil)
+        #expect(UpdateInstaller.blocker(for: app, release: release, signer: .adHoc) == nil)
+        #expect(UpdateInstaller.blocker(for: app, release: release, signer: .other) == .ownSignature)
         #expect(UpdateInstaller.blocker(
-            for: app, release: ReleaseInfo(version: version, page: page, archive: nil), isAdHocSigned: true
+            for: app, release: ReleaseInfo(version: version, page: page, archive: nil), signer: .release
         ) == .noArchive)
         let translocated = URL(fileURLWithPath: "/private/var/folders/ab/T/AppTranslocation/1234/d/MoShot.app")
-        #expect(UpdateInstaller.blocker(for: translocated, release: release, isAdHocSigned: true) == .translocated)
+        #expect(UpdateInstaller.blocker(for: translocated, release: release, signer: .release) == .translocated)
 
         let locked = directory.appendingPathComponent("locked")
         try makeApp(at: locked.appendingPathComponent("MoShot.app"))
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked.path)
-        #expect(UpdateInstaller.blocker(for: locked.appendingPathComponent("MoShot.app"), release: release, isAdHocSigned: true) == .folderNotWritable)
+        #expect(UpdateInstaller.blocker(for: locked.appendingPathComponent("MoShot.app"), release: release, signer: .release) == .folderNotWritable)
+    }
+}
+
+@Suite struct ScreenRecordingAccessTests {
+    @Test func isLostOnlyToAChangeOfSignature() {
+        // The update from 0.3.4 or earlier, which did not write down who held the permission.
+        #expect(PermissionManager.accessWasLost(hadAccess: true, holder: nil, running: .release))
+        #expect(PermissionManager.accessWasLost(hadAccess: true, holder: .adHoc, running: .release))
+        // From one release to the next it stays: whoever is without it switched it off.
+        #expect(!PermissionManager.accessWasLost(hadAccess: true, holder: .release, running: .release))
+        // Every ad-hoc signed build is another one to macOS.
+        #expect(PermissionManager.accessWasLost(hadAccess: true, holder: .adHoc, running: .adHoc))
+        #expect(!PermissionManager.accessWasLost(hadAccess: false, holder: nil, running: .release))
+        #expect(!PermissionManager.accessWasLost(hadAccess: false, holder: nil, running: .adHoc))
     }
 }
 

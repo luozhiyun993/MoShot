@@ -43,10 +43,15 @@ xcodebuild -project MoShot.xcodeproj -scheme MoShot -derivedDataPath build test
 ## 发布
 
 1. 改 `project.yml` 里的 `MARKETING_VERSION` 和 `CURRENT_PROJECT_VERSION`，同步 README 的功能列表和状态。
-2. `scripts/build-app.sh`：生成 `dist/MoShot-<版本>.zip`（通用二进制、临时签名）并打印 SHA-256，同时生成 `dist/MoShot-<版本>.dSYM.zip`。脚本会检查 dSYM 里有没有本机路径，只有它报「fine to publish」时才上传 dSYM。
+2. `scripts/build-app.sh`：生成 `dist/MoShot-<版本>.zip`（通用二进制、用发布证书签名）并打印 SHA-256，同时生成 `dist/MoShot-<版本>.dSYM.zip`。脚本会检查 dSYM 里有没有本机路径，只有它报「fine to publish」时才上传 dSYM；`signed:` 一行也必须是「fine to publish」才能发布这个 zip。脚本按版本号写文件，会覆盖 `dist/` 里同版本的旧包：试打包先改版本号，或在仓库的副本里打。
 3. 提交，打标签 `v<版本>`，`gh release create --prerelease` 上传 zip 和 dSYM 的 zip。dSYM 只对这一次构建有效：上传之后不要重新构建再替换 zip。
 4. 匿名下载 Release 里的 zip，确认哈希一致，再 `gh release edit v<版本> --prerelease=false --latest` 转成正式发布。应用内更新读的是「最新的正式发布」，所以一转正式，开着自动检查的用户就会看到它；zip 的文件名必须是 `MoShot-<版本>.zip`，版本号写满三段（`0.4.0`，不写 `0.4`），应用靠这个名字和 GitHub 给的 SHA-256 找到并校验安装包。
 5. 更新 Homebrew tap（`luozhiyun993/homebrew-tap`）里 `Casks/moshot.rb` 的 `version` 和 `sha256`，`brew style` 检查后提交到 main。cask 里要有 `auto_updates true`（应用会自己更新）。
+
+发布证书：
+
+- 发布版用自签名证书「MoShot Signing」签名，这样用户升级后屏幕录制授权不会丢（用户 2026-12-24 定的）。私钥只在用户的登录钥匙串里，加密备份由用户保管，永远不要提交、上传或打印出来。第一次用它签名时系统会弹框要登录密码，由用户自己输入。
+- 证书指纹写在 `MoShot/Update/CodeSigner.swift`，打包脚本也从那里读。0.3.5 起已安装的版本只接受这张证书签名的更新包，所以不能直接换证书（包括以后改用 Developer ID）：要先发一个同时认新旧两张、仍用旧证书签名的过渡版本。
 
 用户发来崩溃报告时，用 `scripts/symbolicate.sh <报告.ips 或崩溃摘要>` 还原调用栈，它用 `dist/` 里对应版本的 dSYM（没有就先从 Release 下载到 `dist/`）。
 
