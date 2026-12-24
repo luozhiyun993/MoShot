@@ -267,15 +267,8 @@ private func rectangle(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: C
 }
 
 @Suite @MainActor struct ScreenshotSettingsTests {
-    private func freshDefaults() -> UserDefaults {
-        let name = "MoShotTests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
-        return defaults
-    }
-
     @Test func defaultsMatchTheDesign() {
-        let settings = AppSettings(defaults: freshDefaults())
+        let settings = AppSettings(defaults: MemoryDefaults())
         #expect(settings.screenshotFormat == .png)
         #expect(!settings.screenshotSaveAt1x)
         #expect(settings.showMagnifier)
@@ -288,7 +281,7 @@ private func rectangle(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: C
     }
 
     @Test func shortcutsAndToolOptionsPersist() {
-        let defaults = freshDefaults()
+        let defaults = MemoryDefaults()
         let first = AppSettings(defaults: defaults)
         let key = KeyCombo(keyCode: UInt32(kVK_ANSI_X), modifiers: UInt32(cmdKey | controlKey))
         first.setCombo(key, for: .screenshot)
@@ -304,7 +297,7 @@ private func rectangle(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: C
     }
 
     @Test func theRecordingShortcutFollowsTheSameRules() {
-        let defaults = freshDefaults()
+        let defaults = MemoryDefaults()
         let settings = AppSettings(defaults: defaults)
         #expect(settings.combo(for: .record) == .defaultRecord)
 
@@ -322,7 +315,7 @@ private func rectangle(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: C
     }
 
     @Test func conflictsSeeTheRecordingShortcutToo() {
-        let settings = AppSettings(defaults: freshDefaults())
+        let settings = AppSettings(defaults: MemoryDefaults())
         #expect(settings.conflict(for: .defaultRecord, assigningTo: .screenshot) == .record)
         #expect(settings.action(matching: .defaultRecord, in: .global) == .record)
     }

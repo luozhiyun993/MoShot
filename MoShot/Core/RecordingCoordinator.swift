@@ -34,8 +34,8 @@ final class RecordingCoordinator {
     private var tickTimer: Timer?
     private var recordingStart: Date?
     private var spaceTask: Task<Void, Never>?
-    /// The recording ended by itself because the disk was filling up; the result card says so.
-    private var ranOutOfSpace = false
+    /// Set when the recording ended by itself; the result card says so.
+    private var automaticStop: AutomaticStop?
     private var freeSpace: @Sendable () -> Int64? = { FileLocations.freeSpaceBytes(at: FileLocations.mastersDirectory) }
     private var sleepObserver: NSObjectProtocol?
 
@@ -94,6 +94,8 @@ final class RecordingCoordinator {
     }
 
     private func readyToRecord() -> Bool {
+        // The selection would cover an open alert and get neither clicks nor keys until it is closed.
+        guard NSApp.modalWindow == nil else { return false }
         guard PermissionManager.hasScreenRecordingAccess else {
             Log.info(.record, "no screen recording permission; showing the guide")
             permissionGuide.show()
@@ -180,12 +182,18 @@ final class RecordingCoordinator {
         case .presentResult:
             if let master = finishedMaster {
                 finishedMaster = nil
-                resultCard.present(master: master, format: recordingFormat, stoppedForSpace: ranOutOfSpace)
+                resultCard.present(master: master, format: recordingFormat, automaticStop: automaticStop)
             }
 
         case .reportFailure:
-            alert(title: L10n.recordingFailed, message: failureMessage ?? "")
+            let message = failureMessage ?? ""
             failureMessage = nil
+            // Failures come out of tasks. An alert opened inside one holds up every other task on the
+            // main actor until it is closed, among them the one that stops the capture and deletes
+            // the file. Opened from the run loop it does not.
+            RunLoop.main.perform(inModes: [.common]) { [weak self] in
+                MainActor.assumeIsolated { self?.alert(title: L10n.recordingFailed, message: message) }
+            }
         }
     }
 
@@ -198,7 +206,7 @@ final class RecordingCoordinator {
         }
         recordingFormat = settings.format
         recordingID = UUID()
-        ranOutOfSpace = false
+        automaticStop = nil
         let wantsAudio = recordingFormat == .mp4
         let request = CaptureRequest(
             displayID: selection.displayID,
@@ -216,7 +224,10 @@ final class RecordingCoordinator {
             + "cursor \(request.showsCursor), system audio \(request.capturesSystemAudio), microphone \(request.capturesMicrophone), "
             + "kept windows \(request.keepWindowIDs.count)")
 
-        let engine = CaptureEngine(request: request) { [weak self] error in
+        let id = recordingID
+        let engine = CaptureEngine(request: request, onWriterFailed: { [weak self] error in
+            Task { @MainActor in self?.writerFailed(error, recording: id) }
+        }) { [weak self] error in
             Task { @MainActor in self?.streamStopped(error) }
         }
         self.engine = engine
@@ -321,6 +332,7 @@ final class RecordingCoordinator {
                 self.hud?.update(elapsed: elapsed)
                 self.notify()
                 if let limit, elapsed >= limit {
+                    self.automaticStop = .gifLengthLimit
                     self.send(.durationLimitReached)
                 }
             }
@@ -333,7 +345,7 @@ final class RecordingCoordinator {
         spaceTask = Task { [weak self, freeSpace] in
             guard let free = await DiskSpace.waitUntilLow(measure: freeSpace), !Task.isCancelled, let self else { return }
             Log.warning(.record, "stopping the recording: \(free / 1_000_000) MB free")
-            self.ranOutOfSpace = true
+            self.automaticStop = .diskSpaceLow
             self.send(.diskSpaceLow)
         }
     }
@@ -358,6 +370,14 @@ final class RecordingCoordinator {
         default:
             break
         }
+    }
+
+    /// The file cannot be written any more, for example because the disk is full. Nothing of it can
+    /// be saved, so going on would only cost the user more time.
+    private func writerFailed(_ error: Error, recording id: UUID) {
+        // Once the recording is being finished, `finishRecording` reports this.
+        guard machine.state == .recording, id == recordingID else { return }
+        fail(error)
     }
 
     private func fail(_ error: Error) {
@@ -391,6 +411,10 @@ extension RecordingCoordinator {
 
     func debugConfirmSelection() {
         overlay?.confirm()
+    }
+
+    func debugFailWriter() {
+        writerFailed(CaptureError.writerFailed(CocoaError(.fileWriteOutOfSpace).localizedDescription), recording: recordingID)
     }
 
     /// From the given look at the free space on, the disk seems to be nearly full.

@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import os
 import Testing
 @testable import MoShot
 
@@ -11,13 +12,19 @@ import Testing
         var sound: FakeInput
         var master: MasterWriter
         var picture: CVPixelBuffer
+        /// How often the recording was told that writing failed.
+        var failures: OSAllocatedUnfairLock<Int>
 
         init(ending: FakeWriter.Ending = .completes, cancelGate: DispatchSemaphore? = nil) throws {
             let writer = FakeWriter(ending: ending, cancelGate: cancelGate)
             self.writer = writer
+            let failures = OSAllocatedUnfairLock(initialState: 0)
+            self.failures = failures
             video = FakeInput(writer: writer)
             sound = FakeInput(writer: writer)
-            master = MasterWriter(writer: writer, video: video, pictures: video, sounds: [sound])
+            master = MasterWriter(writer: writer, video: video, pictures: video, sounds: [sound]) { _ in
+                failures.withLock { $0 += 1 }
+            }
             var buffer: CVPixelBuffer?
             CVPixelBufferCreate(nil, 2, 2, kCVPixelFormatType_32BGRA, nil, &buffer)
             picture = try #require(buffer)
@@ -93,12 +100,37 @@ import Testing
         let setup = try Setup()
         setup.show(at: 10)
         setup.writer.status = .failed
+        #expect(setup.failures.withLock { $0 } == 0)
         setup.show(at: 11)
         try setup.hear(at: 11)
+        #expect(setup.failures.withLock { $0 } == 1)
         let result = await outcome { try setup.stop(at: 12) }
         #expect(result == .writerFailed)
         #expect(setup.writer.calls == ["start"])
         #expect(setup.video.times == [10] && !setup.video.isFinished)
+    }
+
+    /// A still screen brings no pictures that could run into the failure.
+    @Test func noticesAFailureWithoutANewPicture() throws {
+        let setup = try Setup()
+        setup.show(at: 10)
+        setup.master.checkWriter()
+        #expect(setup.failures.withLock { $0 } == 0)
+        setup.writer.status = .failed
+        setup.master.checkWriter()
+        setup.master.checkWriter()
+        #expect(setup.failures.withLock { $0 } == 1)
+    }
+
+    /// From the stop on, the failure is the result of stopping and must not be reported twice.
+    @Test func doesNotAnnounceAFailureAfterTheStop() throws {
+        let setup = try Setup()
+        setup.show(at: 10)
+        try setup.stop(at: 12)
+        setup.writer.status = .failed
+        setup.show(at: 13)
+        setup.master.checkWriter()
+        #expect(setup.failures.withLock { $0 } == 0)
     }
 
     @Test func reportsAWriterThatFailedBeforeTheFirstPicture() async throws {

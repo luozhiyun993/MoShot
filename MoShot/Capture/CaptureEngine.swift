@@ -43,6 +43,7 @@ enum CaptureError: LocalizedError {
 /// also the queue ScreenCaptureKit delivers samples on.
 final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     private let request: CaptureRequest
+    private let onWriterFailed: @Sendable (Error) -> Void
     private let onStreamStopped: @Sendable (Error) -> Void
     private let queue = DispatchQueue(label: "io.github.luozhiyun993.moshot.capture", qos: .userInitiated)
 
@@ -60,10 +61,17 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
     /// System audio was requested but could not be started; the recording carries on without it.
     private var systemAudioDropped = false
 
+    /// - Parameter onWriterFailed: called on an arbitrary thread when the file cannot be written any
+    ///   more while recording, for example because the disk is full. Nothing of it can be saved then.
     /// - Parameter onStreamStopped: called on an arbitrary thread when the system ends the stream,
     ///   for example because the display went away or the user stopped sharing from the menu bar.
-    init(request: CaptureRequest, onStreamStopped: @escaping @Sendable (Error) -> Void) {
+    init(
+        request: CaptureRequest,
+        onWriterFailed: @escaping @Sendable (Error) -> Void,
+        onStreamStopped: @escaping @Sendable (Error) -> Void
+    ) {
         self.request = request
+        self.onWriterFailed = onWriterFailed
         self.onStreamStopped = onStreamStopped
     }
 
@@ -242,7 +250,8 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
             writer: writer,
             video: videoInput,
             pictures: adaptor,
-            sounds: [systemAudioInput, microphoneInput].compactMap { $0 }
+            sounds: [systemAudioInput, microphoneInput].compactMap { $0 },
+            onFailure: onWriterFailed
         )
         self.master = master
 
@@ -305,6 +314,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
         switch type {
         case .screen:
             guard Self.isCompleteFrame(sampleBuffer), let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
+                master?.checkWriter()
                 return
             }
             latestPixelBuffer = buffer

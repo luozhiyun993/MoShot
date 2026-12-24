@@ -2,6 +2,12 @@ import AppKit
 import AVFoundation
 import Foundation
 
+/// Why a recording ended without the user stopping it.
+enum AutomaticStop {
+    case diskSpaceLow
+    case gifLengthLimit
+}
+
 /// State and actions behind the result card for one recording.
 @MainActor
 final class ResultCardModel: ObservableObject {
@@ -11,9 +17,15 @@ final class ResultCardModel: ObservableObject {
         case failed(String)
     }
 
+    /// Something to know about this recording apart from the state of its export.
+    enum Note: Equatable {
+        case stopped(AutomaticStop)
+        /// The export failed, but the recording itself is there.
+        case originalKept
+    }
+
     let master: MasterRecording
-    /// The recording ended by itself because the disk was filling up.
-    let stoppedForSpace: Bool
+    private let automaticStop: AutomaticStop?
     private let settings: AppSettings
 
     @Published private(set) var phase: Phase = .exporting(0)
@@ -28,9 +40,9 @@ final class ResultCardModel: ObservableObject {
     private var finished: [OutputFormat: ExportResult] = [:]
     private var dismissTimer: Timer?
 
-    init(master: MasterRecording, format: OutputFormat, stoppedForSpace: Bool, settings: AppSettings) {
+    init(master: MasterRecording, format: OutputFormat, automaticStop: AutomaticStop?, settings: AppSettings) {
         self.master = master
-        self.stoppedForSpace = stoppedForSpace
+        self.automaticStop = automaticStop
         self.format = format
         self.settings = settings
     }
@@ -38,6 +50,19 @@ final class ResultCardModel: ObservableObject {
     var result: ExportResult? {
         if case .ready(let result) = phase { return result }
         return nil
+    }
+
+    /// The original recording, when that is all there is to show because its export failed.
+    var original: URL? {
+        guard case .failed = phase, FileManager.default.fileExists(atPath: master.url.path) else { return nil }
+        return master.url
+    }
+
+    var note: Note? {
+        if case .failed = phase { return original == nil ? nil : .originalKept }
+        // Its advice is to switch to video, so it has done its work once that has happened.
+        if automaticStop == .gifLengthLimit, format != .gif { return nil }
+        return automaticStop.map(Note.stopped)
     }
 
     func start() {
@@ -73,8 +98,8 @@ final class ResultCardModel: ObservableObject {
     }
 
     func reveal() {
-        guard let result else { return }
-        ShareService.revealInFinder(result.url)
+        guard let url = result?.url ?? original else { return }
+        ShareService.revealInFinder(url)
     }
 
     func cancelExport() {

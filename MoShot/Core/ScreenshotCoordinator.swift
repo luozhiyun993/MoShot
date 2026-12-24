@@ -56,6 +56,8 @@ final class ScreenshotCoordinator {
 
     private func start(_ mode: ScreenshotOverlayController.Mode) {
         guard !isActive, !isRecordingBusy() else { return }
+        // The overlay would cover an open alert and get neither clicks nor keys until it is closed.
+        guard NSApp.modalWindow == nil else { return }
         guard PermissionManager.hasScreenRecordingAccess else {
             Log.info(.shot, "no screen recording permission; showing the guide")
             (mode == .text ? textPermissionGuide : permissionGuide).show()

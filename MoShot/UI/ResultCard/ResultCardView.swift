@@ -41,11 +41,12 @@ struct ResultCardView: View {
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                         .lineLimit(2)
+                        // Otherwise a long error is cut to one line to keep the height of the card.
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                if model.stoppedForSpace {
-                    Label(L10n.stoppedForSpace, systemImage: "externaldrive.badge.exclamationmark")
+                if let note = model.note {
+                    noteLabel(note)
                         .font(.caption)
-                        .foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -74,9 +75,9 @@ struct ResultCardView: View {
                     Button(action: model.reveal) {
                         Image(systemName: "folder")
                     }
-                    .help(L10n.showInFinder)
-                    .accessibilityLabel(L10n.showInFinder)
-                    .disabled(model.result == nil)
+                    .help(model.original == nil ? L10n.showInFinder : L10n.showOriginalInFinder)
+                    .accessibilityLabel(model.original == nil ? L10n.showInFinder : L10n.showOriginalInFinder)
+                    .disabled(model.result == nil && model.original == nil)
                 }
             }
         }
@@ -85,6 +86,18 @@ struct ResultCardView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.primary.opacity(0.1)))
         .onHover(perform: model.setHovering)
+    }
+
+    @ViewBuilder
+    private func noteLabel(_ note: ResultCardModel.Note) -> some View {
+        switch note {
+        case .stopped(.diskSpaceLow):
+            Label(L10n.stoppedForSpace, systemImage: "externaldrive.badge.exclamationmark").foregroundStyle(.orange)
+        case .stopped(.gifLengthLimit):
+            Label(L10n.stoppedAtGIFLimit, systemImage: "timer").foregroundStyle(.secondary)
+        case .originalKept:
+            Label(L10n.originalKept, systemImage: "film").foregroundStyle(.primary)
+        }
     }
 
     @ViewBuilder

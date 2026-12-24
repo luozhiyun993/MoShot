@@ -44,7 +44,9 @@ enum SelfTest {
 
         do {
             try FileLocations.ensureDirectory(directory)
-            let engine = CaptureEngine(request: request) { error in
+            let engine = CaptureEngine(request: request, onWriterFailed: { error in
+                FileHandle.standardOutput.write(Data("[self-test] writing failed: \(error.localizedDescription)\n".utf8))
+            }) { error in
                 FileHandle.standardOutput.write(Data("[self-test] stream stopped: \(error.localizedDescription)\n".utf8))
             }
             let master: MasterRecording
@@ -538,6 +540,8 @@ enum UIDemo {
     static let argument = "--ui-demo"
     /// With `--ui-demo`: the disk seems to fill up two seconds into the recording.
     static let lowDiskArgument = "--ui-low-disk"
+    /// With `--ui-demo`: writing the file seems to fail two seconds into the recording.
+    static let writerFailsArgument = "--ui-writer-fails"
     /// Opens the settings window at launch.
     static let settingsArgument = "--ui-settings"
     static let languageArgument = "--ui-language"
@@ -776,6 +780,15 @@ enum UIDemo {
             coordinator.debugSetSelection(CGRect(x: 200, y: 150, width: 640, height: 400))
             try? await Task.sleep(for: .milliseconds(1500))
             coordinator.debugConfirmSelection()
+            if CommandLine.arguments.contains(writerFailsArgument) {
+                // The countdown is a setting, so wait for its end.
+                while coordinator.state == .countdown {
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                try? await Task.sleep(for: .seconds(2))
+                coordinator.debugFailWriter()
+                return
+            }
             // Countdown (default 3 s), then a few seconds of recording.
             try? await Task.sleep(for: .milliseconds(7500))
             coordinator.stop()

@@ -61,6 +61,9 @@ enum L10n {
     static var readyToShare: String { tr("Ready — copy it or drag it away") }
     static var copied: String { tr("Copied — press ⌘V to paste") }
     static var stoppedForSpace: String { tr("Stopped because less than 500 MB of disk space is left. What was recorded is kept.") }
+    static var stoppedAtGIFLimit: String { tr("Stopped at the length limit for GIFs. Switch to MP4 to record for longer.") }
+    static var originalKept: String { tr("The original recording is still there. Click the folder to find it.") }
+    static var showOriginalInFinder: String { tr("Show Original Recording in Finder") }
     static var overBudget: String { tr("Large file — consider MP4") }
     static var exportFailed: String { tr("Export failed") }
     static var encoderStalled: String { tr("The system’s video encoder stopped responding. Choose GIF, or switch back to MP4 to try again.") }

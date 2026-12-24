@@ -3027,6 +3027,23 @@
         }
       }
     },
+    "Show Original Recording in Finder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Original Recording in Finder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在访达中显示原始录制"
+          }
+        }
+      }
+    },
     "Show Shadow": {
       "extractionState": "manual",
       "localizations": {
@@ -3261,6 +3278,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "停止录制"
+          }
+        }
+      }
+    },
+    "Stopped at the length limit for GIFs. Switch to MP4 to record for longer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped at the length limit for GIFs. Switch to MP4 to record for longer."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已到 GIF 的时长上限，录制已自动停止。可切换为视频以录更久。"
           }
         }
       }
@@ -3550,6 +3584,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "新版本无法启动（%@），已恢复原来的版本。"
+          }
+        }
+      }
+    },
+    "The original recording is still there. Click the folder to find it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original recording is still there. Click the folder to find it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原始录制还在，点文件夹图标可以找到它。"
           }
         }
       }

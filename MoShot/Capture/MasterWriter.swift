@@ -24,6 +24,7 @@ final class MasterWriter {
     private let video: any SampleInput
     private let pictures: any PictureInput
     private let sounds: [any SampleInput]
+    private let onFailure: (CaptureError) -> Void
 
     private var isOpen = true
     private var start = CMTime.invalid
@@ -35,11 +36,17 @@ final class MasterWriter {
 
     /// - Parameter writer: has started writing, but has no session yet.
     /// - Parameter pictures: hands its pictures to `video`.
-    init(writer: any SampleWriter, video: any SampleInput, pictures: any PictureInput, sounds: [any SampleInput]) {
+    /// - Parameter onFailure: called once when the writer turns out to have failed before the
+    ///   recording was ended. After that, `endTracks` and `close` report it.
+    init(
+        writer: any SampleWriter, video: any SampleInput, pictures: any PictureInput, sounds: [any SampleInput],
+        onFailure: @escaping (CaptureError) -> Void
+    ) {
         self.writer = writer
         self.video = video
         self.pictures = pictures
         self.sounds = sounds
+        self.onFailure = onFailure
     }
 
     /// Adds a picture. The first one starts the recording.
@@ -64,6 +71,12 @@ final class MasterWriter {
         if sound.append(sample) {
             hasSound = true
         }
+    }
+
+    /// Looks whether the writer still works. For the times when there is nothing to append: a still
+    /// screen delivers no pictures.
+    func checkWriter() {
+        _ = isWriting()
     }
 
     /// Ends the recording; nothing is taken after this.
@@ -105,6 +118,7 @@ final class MasterWriter {
         guard writer.status == .writing else {
             isOpen = false
             Log.error(.record, "the writer stopped while recording: \(writer.error.map(Log.describe) ?? "no reason given")")
+            onFailure(.writerFailed(writer.failureReason))
             return false
         }
         return true

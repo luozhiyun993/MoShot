@@ -267,15 +267,8 @@ import Testing
 }
 
 @Suite @MainActor struct AppSettingsTests {
-    private func freshDefaults() -> UserDefaults {
-        let name = "MoShotTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
-        return defaults
-    }
-
     @Test func defaultsMatchTheDesign() {
-        let settings = AppSettings(defaults: freshDefaults())
+        let settings = AppSettings(defaults: MemoryDefaults())
         #expect(settings.format == .gif)
         #expect(settings.gifPreset == .standard)
         #expect(settings.autoCopy == false)
@@ -289,7 +282,7 @@ import Testing
     }
 
     @Test func changesPersistAcrossInstances() {
-        let defaults = freshDefaults()
+        let defaults = MemoryDefaults()
         let first = AppSettings(defaults: defaults)
         first.format = .mp4
         first.hotkey = KeyCombo(keyCode: UInt16(kVK_ANSI_6), flags: [.command, .shift])
@@ -304,7 +297,7 @@ import Testing
     }
 
     @Test func countdownCyclesThroughItsChoices() {
-        let settings = AppSettings(defaults: freshDefaults())
+        let settings = AppSettings(defaults: MemoryDefaults())
         settings.cycleCountdown()
         #expect(settings.countdownSeconds == 5)
         settings.cycleCountdown()
