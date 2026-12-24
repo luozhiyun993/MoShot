@@ -22,13 +22,16 @@ enum CaptureError: LocalizedError {
     case notStarted
     case noFrames
     case writerFailed(String)
+    /// The system's encoder never closed the file.
+    case encoderStalled
 
     var errorDescription: String? {
         switch self {
         case .displayNotFound: "The display to record is no longer available."
         case .notStarted: "The recording was never started."
         case .noFrames: "No frames were captured."
-        case .writerFailed(let detail): "Could not write the recording: \(detail)"
+        case .writerFailed(let detail): L10n.recordingNotWritten(detail)
+        case .encoderStalled: L10n.recordingStalled
         }
     }
 }
@@ -46,9 +49,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
     private var stream: SCStream?
     private var streamStopped = false
 
-    private var writer: AVAssetWriter?
-    private var videoInput: AVAssetWriterInput?
-    private var adaptor: AVAssetWriterInputPixelBufferAdaptor?
+    private var master: MasterWriter?
     private var systemAudioInput: AVAssetWriterInput?
     private var microphoneInput: AVAssetWriterInput?
 
@@ -56,11 +57,6 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
     private var systemAudioFormat: CMFormatDescription?
     private var microphoneFormat: CMFormatDescription?
 
-    private var isWriting = false
-    private var sessionStart = CMTime.invalid
-    private var lastVideoTime = CMTime.invalid
-    private var frameCount = 0
-    private var audioSampleCount = 0
     /// System audio was requested but could not be started; the recording carries on without it.
     private var systemAudioDropped = false
 
@@ -153,24 +149,21 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
         try await onQueue { try self.startWriter() }
     }
 
-    /// Stops the stream and finalises the master file.
+    /// Stops the stream and finalises the master file. When this fails, `cancel()` cleans up.
     func finish(id: UUID, pointSize: CGSize) async throws -> MasterRecording {
-        let ending = try await onQueue { try self.endSession() }
+        let ending = try await onQueue { try self.endWriting() }
         if let stream = ending.stream.value {
             try? await stream.stopCapture()
         }
-        let writer = ending.writer.value
-        await writer.finishWriting()
-        guard writer.status == .completed else {
-            throw CaptureError.writerFailed(writer.error?.localizedDescription ?? "unknown")
-        }
+        let master = ending.master.value
+        try await master.close()
         return MasterRecording(
             id: id,
             url: request.outputURL,
             pointSize: pointSize,
             pixelSize: request.pixelSize,
-            duration: ending.duration,
-            hasAudio: ending.hasAudio,
+            duration: master.duration,
+            hasAudio: master.hasSound,
             createdAt: Date()
         )
     }
@@ -178,26 +171,24 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
     /// Stops everything and deletes the partial file.
     func cancel() async {
         let stream = try? await onQueue { () -> UncheckedSendable<SCStream?> in
-            self.isWriting = false
-            if let writer = self.writer, writer.status == .writing {
-                writer.cancelWriting()
+            if let master = self.master {
+                master.abandon(file: self.request.outputURL)
+            } else {
+                try? FileManager.default.removeItem(at: self.request.outputURL)
             }
-            self.writer = nil
+            self.master = nil
             self.latestPixelBuffer = nil
-            let stream = self.streamStopped ? nil : self.stream
-            self.stream = nil
-            return UncheckedSendable(stream)
+            return UncheckedSendable(self.takeStream())
         }
         if let stream = stream?.value {
             try? await stream.stopCapture()
         }
-        try? FileManager.default.removeItem(at: request.outputURL)
     }
 
     // MARK: - Writer (on `queue`)
 
     private func startWriter() throws {
-        guard writer == nil else { return }
+        guard master == nil else { return }
         try? FileManager.default.removeItem(at: request.outputURL)
         let writer = try AVAssetWriter(outputURL: request.outputURL, fileType: .mp4)
 
@@ -247,87 +238,37 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
         guard writer.startWriting() else {
             throw CaptureError.writerFailed(writer.error?.localizedDescription ?? "unknown")
         }
-        self.writer = writer
-        self.videoInput = videoInput
-        self.adaptor = adaptor
-        isWriting = true
+        let master = MasterWriter(
+            writer: writer,
+            video: videoInput,
+            pictures: adaptor,
+            sounds: [systemAudioInput, microphoneInput].compactMap { $0 }
+        )
+        self.master = master
 
         // With a frame already in hand the recording starts now; otherwise it starts with
         // the first frame that arrives.
         if let buffer = latestPixelBuffer {
-            appendVideo(buffer, at: CMClockGetTime(CMClockGetHostTimeClock()))
+            master.append(buffer, at: CMClockGetTime(CMClockGetHostTimeClock()))
         }
     }
 
     private struct Ending {
-        var writer: UncheckedSendable<AVAssetWriter>
+        var master: UncheckedSendable<MasterWriter>
         var stream: UncheckedSendable<SCStream?>
-        var duration: TimeInterval
-        var hasAudio: Bool
     }
 
-    private func endSession() throws -> Ending {
-        guard let writer, let videoInput else { throw CaptureError.notStarted }
-        isWriting = false
-        let stream = streamStopped ? nil : self.stream
-        self.stream = nil
-
-        guard frameCount > 0, sessionStart.isValid else {
-            writer.cancelWriting()
-            self.writer = nil
-            try? FileManager.default.removeItem(at: request.outputURL)
-            Task { [stream = UncheckedSendable(stream)] in try? await stream.value?.stopCapture() }
-            throw CaptureError.noFrames
-        }
-
-        // A still screen delivers no new frames, so repeat the last one at the stop time to
-        // keep the trailing pause in the recording.
-        var end = CMClockGetTime(CMClockGetHostTimeClock())
-        if end <= lastVideoTime {
-            end = lastVideoTime
-        } else if let buffer = latestPixelBuffer, let adaptor, videoInput.isReadyForMoreMediaData,
-                  adaptor.append(buffer, withPresentationTime: end) {
-            lastVideoTime = end
-        } else {
-            end = lastVideoTime
-        }
-
-        videoInput.markAsFinished()
-        systemAudioInput?.markAsFinished()
-        microphoneInput?.markAsFinished()
-        writer.endSession(atSourceTime: end)
+    private func endWriting() throws -> Ending {
+        guard let master else { throw CaptureError.notStarted }
+        try master.endTracks(with: latestPixelBuffer, at: CMClockGetTime(CMClockGetHostTimeClock()))
         latestPixelBuffer = nil
-        self.writer = nil
-
-        return Ending(
-            writer: UncheckedSendable(writer),
-            stream: UncheckedSendable(stream),
-            duration: max((end - sessionStart).seconds, 0),
-            hasAudio: audioSampleCount > 0
-        )
+        return Ending(master: UncheckedSendable(master), stream: UncheckedSendable(takeStream()))
     }
 
-    private func appendVideo(_ buffer: CVPixelBuffer, at time: CMTime) {
-        guard isWriting, let writer, let videoInput, let adaptor else { return }
-        if !sessionStart.isValid {
-            writer.startSession(atSourceTime: time)
-            sessionStart = time
-        }
-        guard !lastVideoTime.isValid || time > lastVideoTime else { return }
-        guard videoInput.isReadyForMoreMediaData else { return }
-        if adaptor.append(buffer, withPresentationTime: time) {
-            lastVideoTime = time
-            frameCount += 1
-        }
-    }
-
-    private func appendAudio(_ sample: CMSampleBuffer, to input: AVAssetWriterInput?) {
-        guard isWriting, sessionStart.isValid, let input else { return }
-        guard CMSampleBufferGetPresentationTimeStamp(sample) >= sessionStart else { return }
-        guard input.isReadyForMoreMediaData else { return }
-        if input.append(sample) {
-            audioSampleCount += 1
-        }
+    /// The stream, for the caller to stop, unless the system has stopped it already.
+    private func takeStream() -> SCStream? {
+        defer { stream = nil }
+        return streamStopped ? nil : stream
     }
 
     private static func makeAudioInput(format: CMFormatDescription?, fallbackChannels: Int) -> AVAssetWriterInput {
@@ -367,17 +308,21 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
                 return
             }
             latestPixelBuffer = buffer
-            appendVideo(buffer, at: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+            master?.append(buffer, at: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
         case .audio:
             if systemAudioFormat == nil {
                 systemAudioFormat = CMSampleBufferGetFormatDescription(sampleBuffer)
             }
-            appendAudio(sampleBuffer, to: systemAudioInput)
+            if let systemAudioInput {
+                master?.append(sampleBuffer, to: systemAudioInput)
+            }
         case .microphone:
             if microphoneFormat == nil {
                 microphoneFormat = CMSampleBufferGetFormatDescription(sampleBuffer)
             }
-            appendAudio(sampleBuffer, to: microphoneInput)
+            if let microphoneInput {
+                master?.append(sampleBuffer, to: microphoneInput)
+            }
         @unknown default:
             break
         }

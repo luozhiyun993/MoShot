@@ -8,6 +8,8 @@ enum ExportError: LocalizedError {
     case readFailed(String)
     case writeFailed(String)
     case emptyRecording
+    /// The system's encoder stopped taking frames or never closed the file.
+    case encoderStalled
 
     var errorDescription: String? {
         switch self {
@@ -15,6 +17,7 @@ enum ExportError: LocalizedError {
         case .readFailed(let detail): "Could not read the recording: \(detail)"
         case .writeFailed(let detail): "Could not write the file: \(detail)"
         case .emptyRecording: "The recording has no frames."
+        case .encoderStalled: L10n.encoderStalled
         }
     }
 }

@@ -51,10 +51,22 @@ enum SyntheticMaster {
         let movingFrames = Int(duration / 2 * Double(fps))
         var times = (0..<movingFrames).map { CMTime(value: CMTimeValue($0), timescale: CMTimeScale(fps)) }
         times.append(CMTime(seconds: duration, preferredTimescale: 600))
-        for (index, time) in times.enumerated() {
-            while !input.isReadyForMoreMediaData {
-                try await Task.sleep(for: .milliseconds(2))
+        // Sound goes in beside the picture it belongs to: a writer that gets much of one track and
+        // nothing of the other stops taking the first.
+        let audioTotal = Int(duration * 48_000)
+        var audioWritten = 0
+        func writeAudio(upTo end: Int) async throws {
+            guard let audioInput else { return }
+            while audioWritten < min(end, audioTotal) {
+                try await waitForRoom(in: audioInput, of: writer)
+                let count = min(4_800, audioTotal - audioWritten)
+                audioInput.append(try silence(frames: count, at: audioWritten))
+                audioWritten += count
             }
+        }
+        for (index, time) in times.enumerated() {
+            try await writeAudio(upTo: Int(time.seconds * 48_000))
+            try await waitForRoom(in: input, of: writer)
             let step = min(index, movingFrames - 1)
             let buffer = try pixelBuffer(width: width, height: height, squareX: 10 + step * 4)
             guard adaptor.append(buffer, withPresentationTime: time) else {
@@ -63,20 +75,8 @@ enum SyntheticMaster {
         }
         input.markAsFinished()
 
-        if let audioInput {
-            let chunk = 4_800
-            var written = 0
-            let total = Int(duration * 48_000)
-            while written < total {
-                while !audioInput.isReadyForMoreMediaData {
-                    try await Task.sleep(for: .milliseconds(2))
-                }
-                let count = min(chunk, total - written)
-                audioInput.append(try silence(frames: count, at: written))
-                written += count
-            }
-            audioInput.markAsFinished()
-        }
+        try await writeAudio(upTo: audioTotal)
+        audioInput?.markAsFinished()
 
         writer.endSession(atSourceTime: CMTime(seconds: duration, preferredTimescale: 600))
         await writer.finishWriting()
@@ -88,6 +88,20 @@ enum SyntheticMaster {
             pixelSize: PixelSize(width: width, height: height),
             duration: duration, hasAudio: withAudio, createdAt: Date()
         )
+    }
+
+    /// Waits for the encoder, but not forever, and lets go of it properly when it does not answer.
+    private static func waitForRoom(in input: AVAssetWriterInput, of writer: AVAssetWriter) async throws {
+        let clock = SuspendingClock()
+        let start = clock.now
+        while !input.isReadyForMoreMediaData {
+            guard writer.status == .writing, start.duration(to: clock.now) < .seconds(20) else {
+                let error = writer.error ?? ExportError.encoderStalled
+                if writer.status == .writing { writer.cancelWriting() }
+                throw error
+            }
+            try await Task.sleep(for: .milliseconds(2))
+        }
     }
 
     private static func pixelBuffer(width: Int, height: Int, squareX: Int) throws -> CVPixelBuffer {

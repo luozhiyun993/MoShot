@@ -62,6 +62,7 @@ enum L10n {
     static var copied: String { tr("Copied — press ⌘V to paste") }
     static var overBudget: String { tr("Large file — consider MP4") }
     static var exportFailed: String { tr("Export failed") }
+    static var encoderStalled: String { tr("The system’s video encoder stopped responding. Choose GIF, or switch back to MP4 to try again.") }
     static var copy: String { tr("Copy") }
     static var saveAs: String { tr("Save As…") }
     static var showInFinder: String { tr("Show in Finder") }
@@ -147,6 +148,10 @@ enum L10n {
     static var updateUnexpectedAnswer: String { tr("GitHub answered with something MoShot does not understand.") }
     static var updateChecksumMismatch: String { tr("The download does not match the checksum GitHub published, so it was deleted.") }
 
+    static func recordingNotWritten(_ reason: String) -> String {
+        String(format: tr("Could not write the recording: %@"), reason)
+    }
+
     static func updateAvailable(_ version: String) -> String {
         String(format: tr("Version %@ is available"), version)
     }
@@ -189,6 +194,7 @@ enum L10n {
 
     // Alerts
     static var recordingFailed: String { tr("Recording failed") }
+    static var recordingStalled: String { tr("The system’s video encoder stopped responding, so the recording could not be saved.") }
     static var lowDiskTitle: String { tr("Not enough disk space") }
     static var lowDiskBody: String { tr("MoShot needs at least 500 MB of free space to record.") }
     static var ok: String { tr("OK") }

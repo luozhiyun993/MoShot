@@ -715,6 +715,23 @@
         }
       }
     },
+    "Could not write the recording: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not write the recording: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法写入录制文件：%@"
+          }
+        }
+      }
+    },
     "Countdown": {
       "extractionState": "manual",
       "localizations": {
@@ -3550,6 +3567,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "快捷键需要包含 ⌘ 或 ⌃。"
+          }
+        }
+      }
+    },
+    "The system’s video encoder stopped responding, so the recording could not be saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The system’s video encoder stopped responding, so the recording could not be saved."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统的视频编码器没有响应，这段录制没能保存下来。"
+          }
+        }
+      }
+    },
+    "The system’s video encoder stopped responding. Choose GIF, or switch back to MP4 to try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The system’s video encoder stopped responding. Choose GIF, or switch back to MP4 to try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统的视频编码器没有响应。可以改用 GIF，或者切换一次格式，再用 MP4 重试。"
           }
         }
       }

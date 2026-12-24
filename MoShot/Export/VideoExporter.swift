@@ -100,79 +100,52 @@ enum VideoExporter {
         let minimumGap = 1 / spec.fps * 0.98
         var lastKept = CMTime.invalid
         var skipped: CMSampleBuffer?
-        var videoDone = false
-        var audioDone = audioInput == nil
         var lastPercent = -1
 
-        do {
-            while !videoDone || !audioDone {
-                try Task.checkCancellation()
-                var moved = false
-
-                if !videoDone, videoInput.isReadyForMoreMediaData {
-                    moved = true
-                    if let sample = videoOutput.copyNextSampleBuffer() {
-                        let time = CMSampleBufferGetPresentationTimeStamp(sample)
-                        if !lastKept.isValid || (time - lastKept).seconds >= minimumGap {
-                            guard videoInput.append(sample) else {
-                                throw ExportError.writeFailed(writer.error?.localizedDescription ?? "append failed")
-                            }
-                            lastKept = time
-                            skipped = nil
-                        } else {
-                            skipped = sample
-                        }
-                        let percent = Int(min(time.seconds / duration.seconds, 1) * 100)
-                        if percent != lastPercent {
-                            lastPercent = percent
-                            progress(Double(percent) / 100)
-                        }
-                    } else {
-                        // The final frame decides how long the video runs; never drop it.
-                        if let last = skipped {
-                            videoInput.append(last)
-                        }
-                        videoInput.markAsFinished()
-                        videoDone = true
-                    }
-                }
-
-                if !audioDone, let audioInput, let audioOutput, audioInput.isReadyForMoreMediaData {
-                    moved = true
-                    if let sample = audioOutput.copyNextSampleBuffer() {
-                        guard audioInput.append(sample) else {
-                            throw ExportError.writeFailed(writer.error?.localizedDescription ?? "append failed")
-                        }
-                    } else {
-                        audioInput.markAsFinished()
-                        audioDone = true
-                    }
-                }
-
-                if !moved {
-                    try await Task.sleep(for: .milliseconds(2))
-                }
+        var tracks = [EncoderFeed.Track(input: videoInput) {
+            guard let sample = videoOutput.copyNextSampleBuffer() else {
+                // The final frame decides how long the video runs; never drop it.
+                return .end(skipped)
             }
+            let time = CMSampleBufferGetPresentationTimeStamp(sample)
+            let percent = Int(min(time.seconds / duration.seconds, 1) * 100)
+            if percent != lastPercent {
+                lastPercent = percent
+                progress(Double(percent) / 100)
+            }
+            if !lastKept.isValid || (time - lastKept).seconds >= minimumGap {
+                lastKept = time
+                skipped = nil
+                return .sample(sample)
+            }
+            skipped = sample
+            return .skipped
+        }]
+        if let audioInput, let audioOutput {
+            tracks.append(EncoderFeed.Track(input: audioInput) {
+                audioOutput.copyNextSampleBuffer().map(EncoderFeed.Step.sample) ?? .end(nil)
+            })
+        }
 
+        let feed = EncoderFeed(writer: writer)
+        do {
+            try await feed.run(tracks)
             if reader.status == .failed {
                 throw ExportError.readFailed(reader.error?.localizedDescription ?? "unknown")
             }
-            writer.endSession(atSourceTime: duration)
-            await writer.finishWriting()
-            guard writer.status == .completed else {
-                throw ExportError.writeFailed(writer.error?.localizedDescription ?? "unknown")
-            }
+            try await feed.finish(at: duration, limit: EncoderFeed.finishLimit(bytes: (try? fileSize(of: outputURL)) ?? 0))
         } catch {
-            reader.cancelReading()
-            if writer.status == .writing {
-                writer.cancelWriting()
-            }
-            try? FileManager.default.removeItem(at: outputURL)
+            let reading = UncheckedSendable(reader)
+            writer.abandon(file: outputURL) { reading.value.cancelReading() }
             throw error
         }
 
         progress(1)
-        let attributes = try FileManager.default.attributesOfItem(atPath: outputURL.path)
+        return try fileSize(of: outputURL)
+    }
+
+    private static func fileSize(of url: URL) throws -> Int64 {
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
         return (attributes[.size] as? NSNumber)?.int64Value ?? 0
     }
 }
